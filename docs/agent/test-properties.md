@@ -1,7 +1,6 @@
 # Plan: tests for seed reproducibility and for maximin / nash selection properties
 
-Status: plan only, nothing implemented. Written 2026-12-04, review comments
-integrated the same day.
+Status: implemented 2026-12-04; every step in section 7 is done.
 Leximin is out of scope (no Gurobi licence, so it cannot be exercised).
 
 ## 1. Summary
@@ -367,7 +366,7 @@ share it; that should bring the real figure well under the estimate.
    algorithm.
 6. **DONE** (the cross-process and golden tests were confirmed to fail with the step 1 fix reverted). Write `tests/reproducibility_runner.py` and `tests/test_reproducibility.py`
    (section 4). Record the `highspy` golden values.
-7. Run the new tests 20 times in a loop, and under `PYTHONHASHSEED` 0 to 5, to
+7. **DONE** (20 of 20 runs clean, 6 of them under fixed hash seeds 0 to 5 with mip installed; `just testfast` is unchanged at about 2.2 seconds after making the oracle import cvxpy lazily; `just test` went from about 24 to about 70 seconds locally with mip installed, of which about 30 seconds is highspy). Run the new tests 20 times in a loop, and under `PYTHONHASHSEED` 0 to 5, to
    confirm there is no flakiness. Check output is pristine, including with mip
    installed. Confirm `just testfast` is still under 3 seconds.
 8. **DONE** (there is no changelog file, so the note that seeds now select different panels is in the fix commit message only). Docs: add a short "Reproducible selections" note where

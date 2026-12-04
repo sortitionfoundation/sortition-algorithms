@@ -7,9 +7,12 @@ import os
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import cache
+from typing import TYPE_CHECKING
 
-import cvxpy as cp
-import numpy as np
+# cvxpy and numpy are slow to import, so they are imported inside the oracle functions
+# that use them. That keeps collection quick when the slow tests are deselected.
+if TYPE_CHECKING:
+    import numpy as np
 
 from sortition_algorithms.committee_generation.solver import (
     MIP_AVAILABLE,
@@ -195,12 +198,14 @@ def smallest_quota_ratio(dataset: Dataset) -> float:
     )
 
 
-def _feasible_compositions(dataset: Dataset) -> tuple[list[PersonType], np.ndarray, np.ndarray]:
+def _feasible_compositions(dataset: Dataset) -> tuple[list[PersonType], "np.ndarray", "np.ndarray"]:
     """Enumerate every way to fill the panel with a number of people of each type.
 
     Returns the types, the number of people of each type in the pool, and a matrix with
     one row per type and one column per feasible composition.
     """
+    import numpy as np
+
     assert not dataset.address_columns, "the oracle does not understand households"
     feature_names = list(dataset.features.keys())
     pool_counts = Counter(person_types(dataset).values())
@@ -229,6 +234,8 @@ def _feasible_compositions(dataset: Dataset) -> tuple[list[PersonType], np.ndarr
 
 def oracle_maximin(dataset: Dataset) -> float:
     """The largest achievable minimum selection probability, computed without the library's algorithms."""
+    import cvxpy as cp
+
     _, pool_counts, compositions = _feasible_compositions(dataset)
     type_probabilities = compositions / pool_counts[:, None]
     weights = cp.Variable(compositions.shape[1], nonneg=True)
@@ -240,6 +247,8 @@ def oracle_maximin(dataset: Dataset) -> float:
 
 def oracle_nash(dataset: Dataset) -> tuple[float, dict[PersonType, float]]:
     """The largest achievable sum of log selection probabilities, and each type's probability at that optimum."""
+    import cvxpy as cp
+
     types, pool_counts, compositions = _feasible_compositions(dataset)
     type_probabilities = compositions / pool_counts[:, None]
     weights = cp.Variable(compositions.shape[1], nonneg=True)
