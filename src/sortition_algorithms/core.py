@@ -34,7 +34,8 @@ from sortition_algorithms.utils import ReportLevel, RunReport, logger, random_pr
 def multi_selection_to_table(multi_selections: list[frozenset[str]]) -> list[list[str]]:
     header_row = [f"Assembly {index}" for index in range(len(multi_selections))]
     # put all the assemblies in columns of the output
-    return [header_row, *(list(selection_keys) for selection_keys in multi_selections)]
+    # sorted so that the order does not depend on string hashing, which differs between processes
+    return [header_row, *(sorted(selection_keys) for selection_keys in multi_selections)]
 
 
 def columns_for_table(features: FeatureCollection, settings: Settings, include_id_column: bool = True) -> list[str]:
@@ -80,7 +81,8 @@ def selected_remaining_tables(
     output_lines: list[str] = []
 
     # this function only reads from people, so pass in full_people
-    people_selected_rows = person_list_to_table(people_selected, full_people, features, settings)
+    # sorted so that the row order does not depend on string hashing, which differs between processes
+    people_selected_rows = person_list_to_table(sorted(people_selected), full_people, features, settings)
 
     # now delete the selected people
     for pkey in people_selected:
