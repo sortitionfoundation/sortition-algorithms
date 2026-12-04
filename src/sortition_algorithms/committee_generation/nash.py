@@ -19,6 +19,7 @@ from sortition_algorithms.committee_generation.common import (
     EPS2,
     generate_initial_committees,
     ilp_results_to_committee,
+    in_stable_order,
     setup_committee_generation,
 )
 from sortition_algorithms.committee_generation.solver import Solver, SolverSense, solver_sum
@@ -296,7 +297,7 @@ def find_distribution_nash(
     committee_set, covered_agents, initial_report = generate_initial_committees(
         solver, agent_vars, 2 * people.count, progress_reporter=reporter
     )
-    committees = sorted(committee_set, key=sorted)
+    committees = in_stable_order(committee_set)
     report.add_report(initial_report)
 
     # Map the covered agents to indices in a list for easier matrix representation
