@@ -44,7 +44,7 @@ def _find_maximin_primal(
     committee_variables = [solver.add_continuous_var(lb=0.0, ub=1.0) for _ in committees]
     solver.add_constr(solver_sum(committee_variables) == 1)
 
-    agent_panel_variables: dict[str, list[Any]] = {agent_id: [] for agent_id in covered_agents}
+    agent_panel_variables: dict[str, list[Any]] = {agent_id: [] for agent_id in sorted(covered_agents)}
     for committee, var in zip(committees, committee_variables, strict=False):
         for agent_id in committee:
             if agent_id in covered_agents:
@@ -93,14 +93,16 @@ def _setup_maximin_incremental_model(
     # variable z - upper bound, no upper limit
     upper_bound = incremental_solver.add_continuous_var(lb=0.0, ub=float("inf"))
     # variables y_e
-    incr_agent_vars = {agent_id: incremental_solver.add_continuous_var(lb=0.0, ub=1.0) for agent_id in covered_agents}
+    incr_agent_vars = {
+        agent_id: incremental_solver.add_continuous_var(lb=0.0, ub=1.0) for agent_id in sorted(covered_agents)
+    }
 
     # Σ_e y_e = 1
     incremental_solver.add_constr(solver_sum(incr_agent_vars.values()) == 1)
     # minimize z (will be set when we optimize)
 
-    for committee in committees:
-        committee_sum = solver_sum([incr_agent_vars[agent_id] for agent_id in committee])
+    for committee in sorted(committees, key=sorted):
+        committee_sum = solver_sum([incr_agent_vars[agent_id] for agent_id in sorted(committee)])
         # Σ_{i ∈ B} y_{e(i)} ≤ z   ∀ B ∈ `committees`
         incremental_solver.add_constr(committee_sum <= upper_bound)
 
@@ -159,16 +161,18 @@ def _run_maximin_heuristic_for_additional_committees(
         upper /= sum_weights
 
         new_committee_solver.set_objective(
-            solver_sum(entitlement_weights[agent_id] * agent_vars[agent_id] for agent_id in covered_agents),
+            solver_sum(entitlement_weights[agent_id] * agent_vars[agent_id] for agent_id in sorted(covered_agents)),
             SolverSense.MAXIMIZE,
         )
         new_committee_solver.optimize()
         new_set = ilp_results_to_committee(new_committee_solver, agent_vars)
-        value = sum(entitlement_weights[agent_id] for agent_id in new_set)
+        value = sum(entitlement_weights[agent_id] for agent_id in sorted(new_set))
         if value <= upper + EPS or new_set in committees:
             break
         committees.add(new_set)
-        incremental_solver.add_constr(solver_sum(incr_agent_vars[agent_id] for agent_id in new_set) <= upper_bound_var)
+        incremental_solver.add_constr(
+            solver_sum(incr_agent_vars[agent_id] for agent_id in sorted(new_set)) <= upper_bound_var
+        )
         counter += 1
 
     return counter
@@ -232,18 +236,18 @@ def _run_maximin_optimization_loop(
 
             # currently optimal values for y_e
             entitlement_weights = {
-                agent_id: incremental_solver.get_value(incr_agent_vars[agent_id]) for agent_id in covered_agents
+                agent_id: incremental_solver.get_value(incr_agent_vars[agent_id]) for agent_id in sorted(covered_agents)
             }
             upper = incremental_solver.get_value(upper_bound_var)  # currently optimal value for z
 
             # For these fixed y_e, find the feasible committee B with maximal Σ_{i ∈ B} y_{e(i)}
             new_committee_solver.set_objective(
-                solver_sum(entitlement_weights[agent_id] * agent_vars[agent_id] for agent_id in covered_agents),
+                solver_sum(entitlement_weights[agent_id] * agent_vars[agent_id] for agent_id in sorted(covered_agents)),
                 SolverSense.MAXIMIZE,
             )
             new_committee_solver.optimize()
             new_set = ilp_results_to_committee(new_committee_solver, agent_vars)
-            value = sum(entitlement_weights[agent_id] for agent_id in new_set)
+            value = sum(entitlement_weights[agent_id] for agent_id in sorted(new_set))
 
             _add_report_update(report, value, upper, committees)
             reporter.update(
@@ -253,7 +257,7 @@ def _run_maximin_optimization_loop(
             if value <= upper + EPS:
                 # No feasible committee B violates Σ_{i ∈ B} y_{e(i)} ≤ z (at least up to EPS, to prevent rounding errors)
                 # Thus, we have enough committees
-                committee_list = list(committees)
+                committee_list = sorted(committees, key=sorted)
                 probabilities = _find_maximin_primal(committee_list, covered_agents, solver_backend)
                 return committee_list, probabilities, report
 
@@ -261,7 +265,7 @@ def _run_maximin_optimization_loop(
             assert new_set not in committees
             committees.add(new_set)
             incremental_solver.add_constr(
-                solver_sum(incr_agent_vars[agent_id] for agent_id in new_set) <= upper_bound_var
+                solver_sum(incr_agent_vars[agent_id] for agent_id in sorted(new_set)) <= upper_bound_var
             )
 
             # Run heuristic to find additional committees

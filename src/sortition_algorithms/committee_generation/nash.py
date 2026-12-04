@@ -48,7 +48,7 @@ def _define_entitlements(
         - entitlements: list of agent IDs in a fixed order
         - contributes_to_entitlement: dict mapping agent_id -> index in entitlements list
     """
-    entitlements = list(covered_agents)
+    entitlements = sorted(covered_agents)
     contributes_to_entitlement = {agent_id: entitlements.index(agent_id) for agent_id in covered_agents}
 
     return entitlements, contributes_to_entitlement
@@ -165,13 +165,14 @@ def _find_best_new_committee_for_nash(
         tuple of (new_committee, objective_value)
     """
     obj = solver_sum(
-        entitled_reciprocals[contributes_to_entitlement[agent_id]] * agent_vars[agent_id] for agent_id in covered_agents
+        entitled_reciprocals[contributes_to_entitlement[agent_id]] * agent_vars[agent_id]
+        for agent_id in sorted(covered_agents)
     )
     solver.set_objective(obj, SolverSense.MAXIMIZE)
     solver.optimize()
 
     new_set = ilp_results_to_committee(solver, agent_vars)
-    value = sum(entitled_reciprocals[contributes_to_entitlement[agent_id]] for agent_id in new_set)
+    value = sum(entitled_reciprocals[contributes_to_entitlement[agent_id]] for agent_id in sorted(new_set))
 
     return new_set, value
 
@@ -295,7 +296,7 @@ def find_distribution_nash(
     committee_set, covered_agents, initial_report = generate_initial_committees(
         solver, agent_vars, 2 * people.count, progress_reporter=reporter
     )
-    committees = list(committee_set)
+    committees = sorted(committee_set, key=sorted)
     report.add_report(initial_report)
 
     # Map the covered agents to indices in a list for easier matrix representation
