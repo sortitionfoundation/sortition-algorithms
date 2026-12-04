@@ -1,6 +1,7 @@
 # ABOUTME: Runs a seeded selection on the medium synthetic dataset and reports the panels chosen.
-# ABOUTME: Run as a module in a fresh process by the reproducibility tests, or with --golden to print expected panels.
+# ABOUTME: Run as a module in a fresh process by the reproducibility tests, or with the golden command to print expected panels.
 
+import argparse
 import json
 import logging
 import sys
@@ -12,6 +13,8 @@ from tests.synthetic_data import medium_dataset
 
 GOLDEN_SEEDS = (1, 2, 3)
 GOLDEN_ALGORITHMS = ("legacy", "maximin", "nash")
+# The legacy algorithm does not use a solver, so its golden panels are only recorded under this backend.
+LEGACY_BACKEND = "highspy"
 
 
 def select_panels(algorithm: str, backend: str, seed: int, number_selections: int = 1) -> list[list[str]]:
@@ -33,17 +36,37 @@ def golden_panels(backend: str) -> dict[tuple[str, str], dict[int, list[str]]]:
     return {
         (algorithm, backend): {seed: select_panels(algorithm, backend, seed)[0] for seed in GOLDEN_SEEDS}
         for algorithm in GOLDEN_ALGORITHMS
+        if algorithm != "legacy" or backend == LEGACY_BACKEND
     }
 
 
+def parse_args(args: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m tests.reproducibility_runner",
+        description="Run seeded selections on the medium synthetic dataset.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    select = subparsers.add_parser("select", help="run one seeded selection and write the panels to a JSON file")
+    select.add_argument("algorithm", choices=GOLDEN_ALGORITHMS)
+    select.add_argument("backend", help="solver backend, e.g. highspy or mip-cbc")
+    select.add_argument("seed", type=int, help="random number seed for the selection")
+    select.add_argument("output_path", type=Path, help="file to write the selected panels to, as JSON")
+
+    golden = subparsers.add_parser("golden", help="print the panels to paste into GOLDEN_PANELS")
+    golden.add_argument("backend", nargs="?", default=LEGACY_BACKEND, help="solver backend (default: %(default)s)")
+
+    return parser.parse_args(args)
+
+
 def main(args: list[str]) -> None:
+    options = parse_args(args)
     logging.disable(logging.CRITICAL)
-    if args[0] == "--golden":
-        backend = args[1] if len(args) > 1 else "highspy"
-        sys.stdout.write(pformat(golden_panels(backend), width=100, compact=True) + "\n")
+    if options.command == "golden":
+        sys.stdout.write(pformat(golden_panels(options.backend), width=100, compact=True) + "\n")
         return
-    algorithm, backend, seed, output_path = args
-    Path(output_path).write_text(json.dumps(select_panels(algorithm, backend, int(seed))))
+    panels = select_panels(options.algorithm, options.backend, options.seed)
+    options.output_path.write_text(json.dumps(panels))
 
 
 if __name__ == "__main__":
