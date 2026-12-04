@@ -190,6 +190,10 @@ def _run_leximin_column_generation_loop(
         # Thus, add the constraint for panel P and recurse.
         assert new_set not in committees
         committees.add(new_set)
+        # NOTE: new_set is a frozenset, so the order of the terms in this constraint follows string
+        # hashing, which differs between processes. For a random seed to reproduce across processes this
+        # should iterate sorted(new_set), as maximin and nash do. It is left as it is because the change
+        # cannot be tested without a Gurobi licence.
         dual_model.addConstr(grb.quicksum(dual_agent_vars[agent_id] for agent_id in new_set) <= dual_cap_var)
 
 
@@ -360,4 +364,9 @@ def find_distribution_leximin(
     # Convert fixed agent probabilities to committee probabilities
     probabilities_normalised = _solve_leximin_primal_for_final_probabilities(committees, fixed_probabilities)
 
+    # NOTE: committees is a set, so the order of this list follows string hashing, which differs between
+    # processes, and lottery_rounding depends on that order. For a random seed to reproduce across
+    # processes this should use in_stable_order(committees), as maximin and nash do (and the same order
+    # would be needed in _solve_leximin_primal_for_final_probabilities so the probabilities line up).
+    # It is left as it is because the change cannot be tested without a Gurobi licence.
     return list(committees), probabilities_normalised, report
