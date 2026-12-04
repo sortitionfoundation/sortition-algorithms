@@ -31,6 +31,14 @@ EPS = 0.0005
 EPS2 = 0.00000001
 
 
+def in_stable_order(committees: Iterable[frozenset[str]]) -> list[frozenset[str]]:
+    """Sort committees by their sorted member ids, so the order does not depend on hashing.
+
+    Sorting the frozensets directly would not work, as they only compare by subset.
+    """
+    return sorted(committees, key=sorted)
+
+
 def setup_committee_generation(
     features: FeatureCollection,
     people: People,

@@ -11,7 +11,7 @@ from sortition_algorithms.committee_generation import (
     find_distribution_maximin,
     find_distribution_nash,
 )
-from sortition_algorithms.committee_generation.common import check_category_selected
+from sortition_algorithms.committee_generation.common import check_category_selected, in_stable_order
 from sortition_algorithms.committee_generation.diversimax import DIVERSIMAX_AVAILABLE, find_distribution_diversimax
 from sortition_algorithms.features import FeatureCollection, FeatureValueMinMax
 from sortition_algorithms.people import People
@@ -636,3 +636,13 @@ def test_diversimax_no_address_example6() -> None:
     )
 
     check_category_selected(features, people, [selected_ids], 1)
+
+
+def test_in_stable_order_ignores_the_order_committees_arrive_in() -> None:
+    """Committees of the same size are not subsets of each other, so only their member ids can order them."""
+    first = frozenset({"p1", "p9"})
+    second = frozenset({"p2", "p3"})
+    third = frozenset({"p2", "p4"})
+
+    assert in_stable_order([third, first, second]) == [first, second, third]
+    assert in_stable_order({second, third, first}) == [first, second, third]

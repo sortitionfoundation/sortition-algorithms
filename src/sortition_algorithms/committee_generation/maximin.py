@@ -8,6 +8,7 @@ from sortition_algorithms.committee_generation.common import (
     EPS,
     generate_initial_committees,
     ilp_results_to_committee,
+    in_stable_order,
     setup_committee_generation,
 )
 from sortition_algorithms.committee_generation.solver import (
@@ -101,7 +102,7 @@ def _setup_maximin_incremental_model(
     incremental_solver.add_constr(solver_sum(incr_agent_vars.values()) == 1)
     # minimize z (will be set when we optimize)
 
-    for committee in sorted(committees, key=sorted):
+    for committee in in_stable_order(committees):
         committee_sum = solver_sum([incr_agent_vars[agent_id] for agent_id in sorted(committee)])
         # Σ_{i ∈ B} y_{e(i)} ≤ z   ∀ B ∈ `committees`
         incremental_solver.add_constr(committee_sum <= upper_bound)
@@ -257,7 +258,7 @@ def _run_maximin_optimization_loop(
             if value <= upper + EPS:
                 # No feasible committee B violates Σ_{i ∈ B} y_{e(i)} ≤ z (at least up to EPS, to prevent rounding errors)
                 # Thus, we have enough committees
-                committee_list = sorted(committees, key=sorted)
+                committee_list = in_stable_order(committees)
                 probabilities = _find_maximin_primal(committee_list, covered_agents, solver_backend)
                 return committee_list, probabilities, report
 
