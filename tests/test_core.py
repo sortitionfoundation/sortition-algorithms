@@ -1,7 +1,8 @@
 import pytest
 
-from sortition_algorithms.core import run_stratification
+from sortition_algorithms.core import multi_selection_to_table, run_stratification, selected_remaining_tables
 from tests.helpers import create_gender_only_features, create_simple_people, create_test_scenario, create_test_settings
+from tests.synthetic_data import medium_dataset
 
 
 @pytest.mark.slow
@@ -102,3 +103,26 @@ def test_run_stratification_legacy_emits_trial_messages():
 
     # Legacy's retry wrapper emits at least one trial-number message.
     assert "Trial number" in report.as_text()
+
+
+def test_selected_table_rows_are_in_sorted_id_order():
+    """The selected people come out in id order, not in the arbitrary order of the frozenset passed in."""
+    dataset = medium_dataset()
+    selected = frozenset(list(dataset.people)[::2])
+    assert len(selected) >= 20
+
+    selected_rows, _, _ = selected_remaining_tables(dataset.people, selected, dataset.features, dataset.settings())
+
+    selected_ids = [row[0] for row in selected_rows[1:]]
+    assert selected_ids == sorted(selected)
+
+
+def test_multi_selection_table_rows_are_in_sorted_id_order():
+    """Each assembly's ids come out in id order, not in the arbitrary order of its frozenset."""
+    people_ids = list(medium_dataset().people)
+    selections = [frozenset(people_ids[::2]), frozenset(people_ids[1::2])]
+
+    table = multi_selection_to_table(selections)
+
+    assert table[0] == ["Assembly 0", "Assembly 1"]
+    assert table[1:] == [sorted(selections[0]), sorted(selections[1])]
