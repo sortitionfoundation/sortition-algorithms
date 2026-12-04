@@ -47,6 +47,9 @@ SEEDS = (1, 2)
 
 # the maximin algorithm stops when it is within 0.0005 of the optimum
 MAXIMIN_TOLERANCE = 1e-3
+# The nash tolerances are empirical: they are what the algorithm achieves on these datasets,
+# and are much tighter than its stopping rule (EPS_NASH = 0.1) guarantees. A change of solver
+# version or backend that stops the algorithm an iteration earlier can legitimately need them loosened.
 NASH_WELFARE_TOLERANCE = 1e-2
 NASH_PROBABILITY_TOLERANCE = 5e-3
 
