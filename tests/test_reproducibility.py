@@ -29,7 +29,7 @@ ALGORITHM_BACKENDS = [
 # can any change to the order in which the algorithms build their models. If that happens,
 # and the other tests in this file still pass, regenerate with:
 #
-#     uv run python -m tests.reproducibility_runner --golden [backend]
+#     uv run python -m tests.reproducibility_runner golden [backend]
 #
 # Backends with no entry here are reported as expected failures, showing the panels they gave.
 GOLDEN_PANELS: dict[tuple[str, str], dict[int, list[str]]] = {
@@ -69,11 +69,20 @@ def select_panels_in_fresh_process(
     algorithm: str, backend: str, seed: int, hash_seed: int, output_path: Path
 ) -> object:
     """Run the selection in a new Python process whose string hashing is seeded with hash_seed."""
+    # the output is not captured here, so that pytest captures it and shows it if the process fails
     subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "tests.reproducibility_runner", algorithm, backend, str(seed), str(output_path)],
+        [
+            sys.executable,
+            "-m",
+            "tests.reproducibility_runner",
+            "select",
+            algorithm,
+            backend,
+            str(seed),
+            str(output_path),
+        ],
         cwd=REPO_ROOT,
         env={**os.environ, "PYTHONHASHSEED": str(hash_seed)},
-        capture_output=True,
         check=True,
     )
     return json.loads(output_path.read_text())
