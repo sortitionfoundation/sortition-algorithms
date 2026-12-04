@@ -362,7 +362,7 @@ share it; that should bring the real figure well under the estimate.
 4. **DONE.** Move `calculate_marginals`, `probabilities_well_formed`,
    `allocation_feasible`, `distribution_okay` into `tests/helpers.py` and
    update the import in `tests/test_committee_generation.py`.
-5. Write `tests/test_selection_properties.py` (section 5), test first where
+5. **DONE** (each oracle test was confirmed to fail with the two algorithms swapped). Write `tests/test_selection_properties.py` (section 5), test first where
    it makes sense: check each oracle test fails if pointed at the wrong
    algorithm.
 6. Write `tests/reproducibility_runner.py` and `tests/test_reproducibility.py`
