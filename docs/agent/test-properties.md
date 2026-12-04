@@ -365,7 +365,7 @@ share it; that should bring the real figure well under the estimate.
 5. **DONE** (each oracle test was confirmed to fail with the two algorithms swapped). Write `tests/test_selection_properties.py` (section 5), test first where
    it makes sense: check each oracle test fails if pointed at the wrong
    algorithm.
-6. Write `tests/reproducibility_runner.py` and `tests/test_reproducibility.py`
+6. **DONE** (the cross-process and golden tests were confirmed to fail with the step 1 fix reverted). Write `tests/reproducibility_runner.py` and `tests/test_reproducibility.py`
    (section 4). Record the `highspy` golden values.
 7. Run the new tests 20 times in a loop, and under `PYTHONHASHSEED` 0 to 5, to
    confirm there is no flakiness. Check output is pristine, including with mip
