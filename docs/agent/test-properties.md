@@ -352,7 +352,7 @@ share it; that should bring the real figure well under the estimate.
 
 ## 7. Implementation steps
 
-1. Sort the set iterations in `maximin.py` and `nash.py` listed in 2.1. Run
+1. **DONE.** Sort the set iterations in `maximin.py` and `nash.py` listed in 2.1. Run
    `just test` and `just check`. Commit on its own.
 2. Write `tests/synthetic_data.py` with the datasets, the two oracle functions
    and `usable_backends()`.
