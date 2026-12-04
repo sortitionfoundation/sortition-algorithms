@@ -199,4 +199,4 @@ Results are saved to `benchmarks/results/`:
 - You need specific CBC solver features
 - You're comparing solver implementations
 
-Both backends produce identical selection results for the same random seed.
+Each backend gives reproducible results for a given random seed, but the two backends select different panels from the same seed, so a selection can only be reproduced using the backend that made it.
