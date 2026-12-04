@@ -370,12 +370,12 @@ share it; that should bring the real figure well under the estimate.
 7. Run the new tests 20 times in a loop, and under `PYTHONHASHSEED` 0 to 5, to
    confirm there is no flakiness. Check output is pristine, including with mip
    installed. Confirm `just testfast` is still under 3 seconds.
-8. Docs: add a short "Reproducible selections" note where
+8. **DONE** (there is no changelog file, so the note that seeds now select different panels is in the fix commit message only). Docs: add a short "Reproducible selections" note where
    `random_number_seed` is documented (`docs/concepts.md` around line 285)
    stating what is guaranteed: same seed, same data, same algorithm, same
    backend and same library versions on the same machine give the same panel.
    Correct the false claim in `docs/benchmarking.md` line 202.
-9. If the nash support-size warning (2.4) is unexpected, add a note for it in
+9. **DONE** (`nash-basic-solution-warning.md`). If the nash support-size warning (2.4) is unexpected, add a note for it in
    `docs/agent/future_work/`.
 
 ## 8. Review: recording everything needed to reproduce a selection

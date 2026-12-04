@@ -288,6 +288,17 @@ For reproducible results (e.g., for auditing), set a random seed:
 settings = Settings(random_number_seed=42)
 ```
 
+With a seed set, running the selection again selects exactly the same people, provided all of the following are unchanged:
+
+- the people and feature data, including the order of the rows
+- the selection algorithm and the solver backend (different backends select different panels from the same seed)
+- the installed versions of this library and of the solver libraries it uses (highspy, mip, cvxpy, numpy)
+- the machine: results have only been verified to repeat on the same platform
+
+This holds for the `legacy`, `maximin` and `nash` algorithms. It is not currently guaranteed for `diversimax`, and has not been verified for `leximin`.
+
+A seed of `0` (the default) means no seed: each run is a fresh random selection.
+
 ### Security Considerations
 
 For production use, avoid fixed seeds. The library uses Python's `secrets` module when no seed is specified.
