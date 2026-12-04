@@ -3,7 +3,6 @@
 from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
-from itertools import combinations
 
 import pytest
 
@@ -17,6 +16,12 @@ from sortition_algorithms.committee_generation.diversimax import DIVERSIMAX_AVAI
 from sortition_algorithms.features import FeatureCollection, FeatureValueMinMax
 from sortition_algorithms.people import People
 from sortition_algorithms.utils import normalise_dict
+from tests.helpers import (
+    allocation_feasible,
+    calculate_marginals,
+    distribution_okay,
+    probabilities_well_formed,
+)
 
 
 def convert_categories_to_features(
@@ -283,78 +288,6 @@ example6_columns_data: dict[str, dict[str, str]] = {
     pid: {"home": str(i % 10), "street": "A"} for i, pid in enumerate(example6_people.keys())
 }
 example6 = create_example_from_old_format(example6_categories, example6_people, example6_columns_data, 46)
-
-
-def calculate_marginals(
-    people: People, committees: list[frozenset[str]], probabilities: list[float]
-) -> dict[str, float]:
-    """Calculate marginal selection probabilities for each person."""
-    marginals = dict.fromkeys(people, 0)
-    for committee, prob in zip(committees, probabilities, strict=False):
-        for pid in committee:
-            marginals[pid] += prob
-    return marginals
-
-
-def probabilities_well_formed(probabilities: list[float], precision: int = 5) -> None:
-    """Check that probabilities are well-formed."""
-    assert len(probabilities) >= 1
-    for prob in probabilities:
-        assert prob >= 0
-        assert prob <= 1
-    prob_sum = sum(probabilities)
-    assert abs(prob_sum - 1) < 10 ** (-precision)
-
-
-def allocation_feasible(
-    committee: frozenset[str],
-    features: FeatureCollection,
-    people: People,
-    number_people_wanted: int,
-    check_same_address_columns: list[str],
-) -> None:
-    """Check that an allocation is feasible."""
-    assert len(committee) == len(set(committee))
-    assert len(committee) == number_people_wanted
-    for pid in committee:
-        assert pid in people
-
-    # Check feature constraints
-    for feature_name, fvalues in features.items():
-        for fvalue_name, fv_minmax in fvalues.items():
-            num_value = sum(1 for pid in committee if people.get_person_dict(pid)[feature_name] == fvalue_name)
-            assert num_value >= fv_minmax.min
-            assert num_value <= fv_minmax.max
-
-    # Check household constraints
-    if check_same_address_columns:
-        for id1, id2 in combinations(committee, r=2):
-            person1_data = people.get_person_dict(id1)
-            person2_data = people.get_person_dict(id2)
-            address1 = [person1_data.get(col, "") for col in check_same_address_columns]
-            address2 = [person2_data.get(col, "") for col in check_same_address_columns]
-            assert address1 != address2
-
-
-def distribution_okay(
-    committees: list[frozenset[str]],
-    probabilities: list[float],
-    features: FeatureCollection,
-    people: People,
-    number_people_wanted: int,
-    check_same_address_columns: list[str],
-    precision: int = 5,
-) -> None:
-    """Check that a distribution is valid."""
-    probabilities_well_formed(probabilities, precision)
-    for committee in committees:
-        allocation_feasible(
-            committee,
-            features,
-            people,
-            number_people_wanted,
-            check_same_address_columns,
-        )
 
 
 # Maximin Algorithm Tests
