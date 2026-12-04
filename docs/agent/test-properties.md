@@ -112,7 +112,7 @@ that actually works on the machine, and skip the rest automatically:
   it becomes a normal test.
 
 On the Gurobi trial licence: the `gurobipy` package from PyPI ships with a
-size-limited trial licence, but Doctor Chewie checked and it is also limited
+size-limited trial licence, but the team checked and it is also limited
 to 30 days. So it allows a one-off exploration (for example, running the
 property tests against `mip-gurobi` or leximin once on these small datasets),
 but nothing repeatable and nothing in CI. Consequences for this plan:

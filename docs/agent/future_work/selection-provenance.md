@@ -1,6 +1,6 @@
 # Recording everything needed to reproduce a selection
 
-Written 2026-12-04. A review of an idea from Doctor Chewie, raised while
+Written 2026-12-04. A review of an idea from the team, raised while
 planning `docs/agent/test-properties.md`. Nothing here is implemented.
 
 ## The idea
