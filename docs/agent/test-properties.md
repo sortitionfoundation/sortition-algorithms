@@ -354,9 +354,9 @@ share it; that should bring the real figure well under the estimate.
 
 1. **DONE.** Sort the set iterations in `maximin.py` and `nash.py` listed in 2.1. Run
    `just test` and `just check`. Commit on its own.
-2. Write `tests/synthetic_data.py` with the datasets, the two oracle functions
+2. **DONE.** Write `tests/synthetic_data.py` with the datasets, the two oracle functions
    and `usable_backends()`.
-3. Spend a short, time-boxed effort looking for a small dataset where nash's
+3. **DONE** (found one: `separating_dataset`, maximin 0.25 against nash 0.20). Spend a short, time-boxed effort looking for a small dataset where nash's
    minimum probability is at least 0.01 below maximin's; if found, add it as a
    third oracle dataset and assert that gap. If not, move on.
 4. Move `calculate_marginals`, `probabilities_well_formed`,
