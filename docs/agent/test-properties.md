@@ -359,7 +359,7 @@ share it; that should bring the real figure well under the estimate.
 3. **DONE** (found one: `separating_dataset`, maximin 0.25 against nash 0.20). Spend a short, time-boxed effort looking for a small dataset where nash's
    minimum probability is at least 0.01 below maximin's; if found, add it as a
    third oracle dataset and assert that gap. If not, move on.
-4. Move `calculate_marginals`, `probabilities_well_formed`,
+4. **DONE.** Move `calculate_marginals`, `probabilities_well_formed`,
    `allocation_feasible`, `distribution_okay` into `tests/helpers.py` and
    update the import in `tests/test_committee_generation.py`.
 5. Write `tests/test_selection_properties.py` (section 5), test first where
