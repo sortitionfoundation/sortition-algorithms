@@ -42,8 +42,9 @@ jobs:
     strategy:
       matrix:
         # ubuntu-latest and windows-latest are x86_64, macos-latest is Apple Silicon,
-        # and the -arm runners are ARM64
-        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm, windows-11-arm]
+        # and ubuntu-24.04-arm is ARM64. windows-11-arm is left out because some of
+        # cvxpy's dependencies have no wheels for it (see docs/benchmarking.md)
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm]
         python-version: ["3.12", "3.13", "3.14"]
       fail-fast: false
     defaults:

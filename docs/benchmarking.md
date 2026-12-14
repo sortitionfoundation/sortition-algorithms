@@ -256,20 +256,21 @@ The number of variants is a measure of how reproducible each algorithm is in pra
 
 ### Findings so far
 
-| Algorithm / backend | Variants | What changes the panel                               |
-| ------------------- | -------- | ---------------------------------------------------- |
-| `legacy`            | 1        | nothing seen                                         |
-| `maximin`/`highspy` | 2        | x86_64 against Apple Silicon (seed 2)                |
-| `nash`/`highspy`    | 4        | Linux AMD, Linux Intel, Windows AVX-512 and macOS    |
+| Algorithm / backend | Variants | What changes the panel                                    |
+| ------------------- | -------- | --------------------------------------------------------- |
+| `legacy`            | 1        | nothing seen                                              |
+| `maximin`/`highspy` | 2        | x86_64 against ARM64 (seed 2)                             |
+| `nash`/`highspy`    | 4        | Linux AMD and ARM, Linux Intel, Windows AVX-512 and macOS |
 
 Platforms tried:
 
-- GitHub Actions `ubuntu-latest` runners (Linux x86_64): AMD EPYC 7763 (Zen 3), 9V74 (Zen 4) and 9V45 (Zen 5), and Intel Xeon 6973P-C and 6975P-C (Granite Rapids)
+- GitHub Actions `ubuntu-latest` runners (Linux x86_64): AMD EPYC 7763 (Zen 3), 9V74 (Zen 4) and 9V45 (Zen 5), and Intel Xeon 6973P-C and 6975P-C (Granite Rapids) and Xeon Platinum 8573C (Emerald Rapids)
+- GitHub Actions `ubuntu-24.04-arm` runners (Linux aarch64): Arm Neoverse-N2
 - GitHub Actions `macos-latest` runners (macOS arm64): Apple M1 and M2 Pro (Virtual)
 - GitHub Actions `windows-latest` runners (Windows Server 2025, x86_64): AMD EPYC 7763, 9V45 and 9V74, and Intel Xeon Platinum 8370C (Ice Lake) and 8573C (Emerald Rapids)
 - a laptop running Linux on an AMD Ryzen 7 Pro 7735U
 
-On the Intel runners, `nash` with `highspy` selected a different panel for seed 3, the same different panel every time. The Python version (3.12, 3.13, 3.14), installed packages, OS image and memory were identical, and seeds 1 and 2 agreed. Across 12 CI jobs, every Intel job gave the second variant and every AMD job gave the first.
+On the Intel runners, `nash` with `highspy` selected a different panel for seed 3, the same different panel every time. The Python version (3.12, 3.13, 3.14), installed packages, OS image and memory were identical, and seeds 1 and 2 agreed. Across 12 CI jobs, every Intel job gave the second variant and every AMD job gave the first. A later Linux job on an Intel Xeon Platinum 8573C (Emerald Rapids) also gave the second variant.
 
 The AMD Zen 4 and Zen 5 runners have AVX-512 just like the Intel runners, and use the same OpenBLAS kernel, so AVX-512 on its own does not explain the difference. The Intel CPUs are the only ones with the newer `AVX512_SPR` and AMX extensions, and the only Intel CPUs tried. We have not yet found which library makes the different choice (highspy, or numpy/OpenBLAS beneath it).
 
@@ -277,11 +278,16 @@ On Apple Silicon, compared with the AMD variant, `maximin` selected a different 
 
 On Windows, the runners split by CPU. The AMD EPYC 9V45 and 9V74 and the Intel Xeon Platinum 8370C and 8573C, which all have AVX-512, gave the same `nash` panels as each other: seed 1 matched the Linux AMD and Intel variants, seed 3 matched the Linux Intel variant, and seed 2 matched no other platform. The AMD EPYC 7763, which has no AVX-512, gave the Linux AMD variant on Windows too. On Linux, though, the 9V45 and 9V74 also gave the Linux AMD variant, so AVX-512 alone does not explain the difference: it is the combination of CPU and operating system (or how the libraries are built for it) that matters. On Windows, numpy detected only `X86_V3` on every runner, even those where it detected `X86_V4` (AVX-512) on Linux, while OpenBLAS chose its Haswell kernel on the 7763 and its SkylakeX kernel on the others.
 
+On ARM Linux (Arm Neoverse-N2), `maximin` gave the same panels as Apple Silicon, so its two variants are really x86_64 against ARM64, across two quite different ARM designs and operating systems. `nash`, though, gave the Linux AMD variant on ARM Linux, not the Apple Silicon one. Each algorithm depends on different near-ties, so a platform can agree with one group for `maximin` and another for `nash`.
+
+Windows on ARM (`windows-11-arm` runners) could not install the library at all. `cvxpy`, a dependency of the library itself (used by `nash`), and three of its dependencies (`clarabel`, `osqp` and `sparsediffpy`) have no ready-built wheels for Windows on ARM, and building `sparsediffpy` from source failed because it could not find an OpenBLAS library. So a selection cannot currently be run, or checked, on Windows on ARM without building those packages by hand.
+
 Because GitHub assigns runners from a mixed pool, a CI job can land on either kind of CPU. Before both variants were recorded, this made the golden panel test look flaky, and look like it depended on the Python version. The CI test job logs the runner's CPU, memory and numpy SIMD support, so a failure can be matched to its hardware.
 
 ### Not yet tested
 
-- ARM CPUs other than Apple Silicon, such as ARM Linux and ARM Windows
+- Windows on ARM, once its dependencies can be installed there
+- other ARM CPUs on Linux, such as Neoverse-V2 or Ampere
 - the `mip` backend's golden panels, and `leximin` and `diversimax`
 
 Running the reproducibility tests on these platforms, and recording any new variants, will show which other details need to be kept alongside a seed.

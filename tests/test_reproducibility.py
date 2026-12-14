@@ -36,7 +36,9 @@ ALGORITHM_BACKENDS = [
 
 # The platforms where the variants below have been seen.
 GITHUB_LINUX_AMD = "Linux x86_64, AMD EPYC 7763, 9V45 and 9V74 (GitHub Actions)"
-GITHUB_LINUX_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actions)"
+GITHUB_LINUX_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C, and Xeon Platinum 8573C (GitHub Actions)"
+# ARM Linux's cpuinfo has no model name; implementer 0x41 part 0xd49 is what lscpu calls Neoverse-N2
+GITHUB_LINUX_ARM = "Linux aarch64, Arm Neoverse-N2 (CPU implementer 0x41 part 0xd49) (GitHub Actions)"
 GITHUB_APPLE = "Darwin arm64, Apple M1 and M2 Pro (Virtual) (GitHub Actions)"
 # the Windows runners split by CPU, not by vendor: the EPYC 7763 is the only one without AVX-512
 GITHUB_WINDOWS_ZEN3 = "Windows AMD64, AMD EPYC 7763 (GitHub Actions)"
@@ -77,8 +79,10 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
             seen_on=(
                 GITHUB_LINUX_AMD,
                 GITHUB_LINUX_INTEL,
+                GITHUB_LINUX_ARM,
                 GITHUB_WINDOWS_ZEN3,
                 GITHUB_WINDOWS_AVX512,
+                GITHUB_APPLE,
                 LOCAL_RYZEN,
             ),
             panels={
@@ -103,9 +107,9 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
                 3: ["p000", "p010", "p016", "p021", "p033", "p040", "p041", "p045", "p051", "p052"],
             },
         ),
-        # differs from the x86_64 variant only for seed 2
+        # the ARM64 variant: differs from the x86_64 variant only for seed 2
         GoldenVariant(
-            seen_on=(GITHUB_APPLE,),
+            seen_on=(GITHUB_APPLE, GITHUB_LINUX_ARM),
             panels={
                 1: ["p000", "p013", "p023", "p025", "p027", "p031", "p039", "p040", "p042", "p057"],
                 2: ["p002", "p004", "p008", "p026", "p029", "p030", "p035", "p040", "p042", "p049"],
@@ -115,7 +119,7 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
     ],
     ("nash", "highspy"): [
         GoldenVariant(
-            seen_on=(GITHUB_LINUX_AMD, GITHUB_WINDOWS_ZEN3, LOCAL_RYZEN),
+            seen_on=(GITHUB_LINUX_AMD, GITHUB_LINUX_ARM, GITHUB_WINDOWS_ZEN3, LOCAL_RYZEN),
             panels={
                 1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
                 2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
