@@ -36,6 +36,7 @@ ALGORITHM_BACKENDS = [
 GITHUB_AMD = "Linux x86_64, AMD EPYC 7763, 9V45 and 9V74 (GitHub Actions)"
 GITHUB_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actions)"
 GITHUB_APPLE = "Darwin arm64, Apple M1 (Virtual) (GitHub Actions)"
+GITHUB_WINDOWS = "Windows AMD64, AMD EPYC 9V45 and Intel Xeon Platinum 8370C (GitHub Actions)"
 LOCAL_RYZEN = "Linux x86_64, AMD Ryzen 7 Pro 7735U"
 
 
@@ -118,6 +119,15 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
                 1: ["p004", "p009", "p012", "p020", "p023", "p031", "p034", "p043", "p047", "p058"],
                 2: ["p005", "p011", "p013", "p027", "p029", "p031", "p034", "p043", "p049", "p057"],
                 3: ["p006", "p009", "p013", "p026", "p032", "p034", "p037", "p048", "p052", "p056"],
+            },
+        ),
+        # seed 1 matches the AMD and Intel variants, seed 3 matches the Intel variant, and seed 2 matches none
+        GoldenVariant(
+            seen_on=(GITHUB_WINDOWS,),
+            panels={
+                1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
+                2: ["p005", "p006", "p013", "p027", "p028", "p029", "p031", "p034", "p043", "p057"],
+                3: ["p008", "p010", "p012", "p015", "p031", "p033", "p045", "p049", "p052", "p056"],
             },
         ),
     ],
