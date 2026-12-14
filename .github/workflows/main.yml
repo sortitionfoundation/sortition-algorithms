@@ -57,6 +57,29 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # the golden-panel tests in test_reproducibility.py can depend on the runner's
+      # hardware, so record it to compare passing and failing runs
+      - name: Show runner details
+        run: |
+          echo "::group::OS and kernel"
+          uname -a
+          cat /etc/os-release
+          echo "::endgroup::"
+          echo "::group::CPU"
+          lscpu
+          echo "nproc: $(nproc)"
+          echo "::endgroup::"
+          echo "::group::Memory"
+          free -h
+          echo "::endgroup::"
+          echo "::group::Thread environment variables"
+          env | grep -E "THREADS|^MKL|^OPENBLAS" || echo "none set"
+          echo "::endgroup::"
+          echo "::group::Python and numpy runtime"
+          uv run python -c "import platform, sys; print(sys.version); print(platform.platform())"
+          uv run python -c "import numpy; numpy.show_runtime()"
+          echo "::endgroup::"
+
       - name: Run tests
         run: uv run python -m pytest tests --cov --cov-config=pyproject.toml --cov-report=xml
 
