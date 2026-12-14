@@ -38,9 +38,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        # windows-latest is x86_64 and macos-latest is Apple Silicon (arm64)
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.12", "3.13", "3.14"]
       fail-fast: false
     defaults:
@@ -59,7 +61,8 @@ jobs:
 
       # the golden-panel tests in test_reproducibility.py can depend on the runner's
       # hardware, so record it to compare passing and failing runs
-      - name: Show runner details
+      - name: Show runner details (Linux)
+        if: ${{ runner.os == 'Linux' }}
         run: |
           echo "::group::OS and kernel"
           uname -a
@@ -72,6 +75,39 @@ jobs:
           echo "::group::Memory"
           free -h
           echo "::endgroup::"
+
+      - name: Show runner details (macOS)
+        if: ${{ runner.os == 'macOS' }}
+        run: |
+          echo "::group::OS and kernel"
+          uname -a
+          sw_vers
+          echo "::endgroup::"
+          echo "::group::CPU"
+          sysctl -n machdep.cpu.brand_string
+          sysctl hw.machine hw.ncpu hw.physicalcpu hw.perflevel0.physicalcpu hw.perflevel1.physicalcpu || true
+          sysctl hw.optional || true
+          echo "::endgroup::"
+          echo "::group::Memory"
+          echo "hw.memsize: $(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 )) GiB"
+          echo "::endgroup::"
+
+      - name: Show runner details (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          echo "::group::OS"
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture
+          echo "::endgroup::"
+          echo "::group::CPU"
+          Get-CimInstance Win32_Processor | Format-List Name, Manufacturer, Architecture, NumberOfCores, NumberOfLogicalProcessors
+          echo "::endgroup::"
+          echo "::group::Memory"
+          Get-CimInstance Win32_ComputerSystem | Format-List @{Name="TotalMemoryGiB"; Expression={[math]::Round($_.TotalPhysicalMemory / 1GB, 1)}}
+          echo "::endgroup::"
+
+      - name: Show Python and numpy runtime details
+        run: |
           echo "::group::Thread environment variables"
           env | grep -E "THREADS|^MKL|^OPENBLAS" || echo "none set"
           echo "::endgroup::"
@@ -86,9 +122,9 @@ jobs:
       - name: Check typing
         run: uv run mypy
 
-      - name: Upload coverage reports to Codecov with GitHub Action on Python 3.12
+      - name: Upload coverage reports to Codecov with GitHub Action on Python 3.12 on Linux
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: ${{ matrix.python-version == '3.12' }}
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
