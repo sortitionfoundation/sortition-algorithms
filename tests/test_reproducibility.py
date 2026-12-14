@@ -3,15 +3,25 @@
 
 import json
 import os
+import platform
 import subprocess
 import sys
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
 from sortition_algorithms.utils import GenRandom, GenSecrets, random_provider, set_random_provider
-from tests.reproducibility_runner import GOLDEN_SEEDS, select_panels
+from tests.reproducibility_runner import (
+    GOLDEN_SEEDS,
+    cpu_model,
+    describe_platform,
+    linux_cpu_model,
+    macos_cpu_model,
+    select_panels,
+    windows_cpu_model,
+)
 from tests.synthetic_data import ALL_BACKENDS, backend_is_usable
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -22,7 +32,20 @@ ALGORITHM_BACKENDS = [
     *((algorithm, backend) for algorithm in ("maximin", "nash") for backend in ALL_BACKENDS),
 ]
 
-# The panel each seed selects from the medium synthetic dataset.
+# GitHub's Linux runners, where every variant below has been seen.
+GITHUB_AMD = "Linux x86_64, AMD EPYC 7763, 9V45 and 9V74 (GitHub Actions)"
+GITHUB_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actions)"
+LOCAL_RYZEN = "Linux x86_64, AMD Ryzen 7 Pro 7735U"
+
+
+class GoldenVariant(NamedTuple):
+    """The panels every golden seed selects on some platforms, and the platforms they have been seen on."""
+
+    seen_on: tuple[str, ...]
+    panels: dict[int, list[str]]
+
+
+# The panels each seed selects from the medium synthetic dataset.
 #
 # This is a tripwire, not a specification. The values depend on how the solver libraries
 # break ties, so upgrading highspy, cvxpy, scs or numpy can legitimately change them, as
@@ -31,23 +54,54 @@ ALGORITHM_BACKENDS = [
 #
 #     uv run python -m tests.reproducibility_runner golden [backend]
 #
+# The same seed can also select a different panel on a different CPU, because the solvers'
+# floating point arithmetic can break near-ties differently. So each entry is a list of
+# variants. A run passes if it matches any one variant for every seed; the variants and
+# their seen_on platforms record which differences in hardware change the result. When the
+# test fails on a new platform, it reports the platform and the panels it gave, so a new
+# variant can be added once the difference is understood.
+#
 # Backends with no entry here are reported as expected failures, showing the panels they gave.
-GOLDEN_PANELS: dict[tuple[str, str], dict[int, list[str]]] = {
-    ("legacy", "highspy"): {
-        1: ["p000", "p001", "p004", "p017", "p027", "p031", "p036", "p042", "p043", "p051"],
-        2: ["p000", "p002", "p007", "p015", "p016", "p024", "p032", "p038", "p042", "p059"],
-        3: ["p000", "p002", "p018", "p022", "p029", "p034", "p035", "p038", "p043", "p046"],
-    },
-    ("maximin", "highspy"): {
-        1: ["p000", "p013", "p023", "p025", "p027", "p031", "p039", "p040", "p042", "p057"],
-        2: ["p002", "p004", "p008", "p016", "p028", "p035", "p040", "p042", "p051", "p052"],
-        3: ["p000", "p010", "p016", "p021", "p033", "p040", "p041", "p045", "p051", "p052"],
-    },
-    ("nash", "highspy"): {
-        1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
-        2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
-        3: ["p006", "p009", "p013", "p026", "p032", "p034", "p037", "p048", "p052", "p056"],
-    },
+GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
+    ("legacy", "highspy"): [
+        GoldenVariant(
+            seen_on=(GITHUB_AMD, GITHUB_INTEL, LOCAL_RYZEN),
+            panels={
+                1: ["p000", "p001", "p004", "p017", "p027", "p031", "p036", "p042", "p043", "p051"],
+                2: ["p000", "p002", "p007", "p015", "p016", "p024", "p032", "p038", "p042", "p059"],
+                3: ["p000", "p002", "p018", "p022", "p029", "p034", "p035", "p038", "p043", "p046"],
+            },
+        ),
+    ],
+    ("maximin", "highspy"): [
+        GoldenVariant(
+            seen_on=(GITHUB_AMD, GITHUB_INTEL, LOCAL_RYZEN),
+            panels={
+                1: ["p000", "p013", "p023", "p025", "p027", "p031", "p039", "p040", "p042", "p057"],
+                2: ["p002", "p004", "p008", "p016", "p028", "p035", "p040", "p042", "p051", "p052"],
+                3: ["p000", "p010", "p016", "p021", "p033", "p040", "p041", "p045", "p051", "p052"],
+            },
+        ),
+    ],
+    ("nash", "highspy"): [
+        GoldenVariant(
+            seen_on=(GITHUB_AMD, LOCAL_RYZEN),
+            panels={
+                1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
+                2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
+                3: ["p006", "p009", "p013", "p026", "p032", "p034", "p037", "p048", "p052", "p056"],
+            },
+        ),
+        # differs from the AMD variant only for seed 3
+        GoldenVariant(
+            seen_on=(GITHUB_INTEL,),
+            panels={
+                1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
+                2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
+                3: ["p008", "p010", "p012", "p015", "p031", "p033", "p045", "p049", "p052", "p056"],
+            },
+        ),
+    ],
 }
 
 
@@ -127,14 +181,21 @@ class TestSeededSelection:
         assert len(panels) >= 2
 
     def test_seed_gives_expected_panel(self, algorithm_and_backend: tuple[str, str]) -> None:
-        """Each seed selects the panel recorded in GOLDEN_PANELS - see the comment there if this fails."""
+        """The seeds select one of the variants recorded in GOLDEN_PANELS - see the comment there if this fails."""
         algorithm, backend = algorithm_and_backend
 
         actual = {seed: first_selection(algorithm, backend, seed) for seed in GOLDEN_SEEDS}
 
         if (algorithm, backend) not in GOLDEN_PANELS:
-            pytest.xfail(f"no golden panels recorded for {algorithm} on {backend}; this run gave {actual}")
-        assert actual == GOLDEN_PANELS[algorithm, backend]
+            pytest.xfail(
+                f"no golden panels recorded for {algorithm} on {backend}; "
+                f"this run on {describe_platform()} gave {actual}"
+            )
+        variants = GOLDEN_PANELS[algorithm, backend]
+        assert actual in [variant.panels for variant in variants], (
+            f"{algorithm} on {backend} matched none of its {len(variants)} recorded variants; "
+            f"this run on {describe_platform()} gave {actual}"
+        )
 
     @pytest.mark.parametrize("algorithm", ["maximin", "nash"])
     def test_same_seed_gives_same_list_of_panels(self, algorithm: str, backend: str) -> None:
@@ -144,6 +205,81 @@ class TestSeededSelection:
 
         assert len(first) == 5
         assert first == second
+
+
+class TestGoldenPanels:
+    @pytest.mark.parametrize("key", list(GOLDEN_PANELS), ids=lambda key: f"{key[0]}-{key[1]}")
+    def test_every_variant_covers_every_seed(self, key: tuple[str, str]) -> None:
+        """A variant is a whole set of results from one platform, so it records a panel for each seed."""
+        for variant in GOLDEN_PANELS[key]:
+            assert set(variant.panels) == set(GOLDEN_SEEDS)
+            assert variant.seen_on
+
+    @pytest.mark.parametrize("key", list(GOLDEN_PANELS), ids=lambda key: f"{key[0]}-{key[1]}")
+    def test_variants_are_distinct(self, key: tuple[str, str]) -> None:
+        """Two identical variants should be one variant seen on more platforms."""
+        panels = [variant.panels for variant in GOLDEN_PANELS[key]]
+
+        assert all(panels[i] != panels[j] for i in range(len(panels)) for j in range(i + 1, len(panels)))
+
+
+class TestDescribePlatform:
+    def test_names_the_operating_system_and_architecture(self) -> None:
+        description = describe_platform()
+
+        assert description.startswith(f"{platform.system()} {platform.machine()}, ")
+
+    def test_names_the_cpu(self) -> None:
+        assert cpu_model()
+        assert describe_platform().endswith(cpu_model())
+
+
+class TestCpuModel:
+    def test_reads_model_name_from_linux_cpuinfo(self, tmp_path: Path) -> None:
+        cpuinfo = tmp_path / "cpuinfo"
+        cpuinfo.write_text(
+            "processor\t: 0\nvendor_id\t: GenuineIntel\nmodel name\t: Intel(R) Xeon(R) 6973P-C\nflags\t\t: fpu\n"
+        )
+
+        assert linux_cpu_model(cpuinfo) == "Intel(R) Xeon(R) 6973P-C"
+
+    def test_linux_cpuinfo_without_model_name_gives_none(self, tmp_path: Path) -> None:
+        """ARM Linux's cpuinfo has no "model name" line."""
+        cpuinfo = tmp_path / "cpuinfo"
+        cpuinfo.write_text("processor\t: 0\nBogoMIPS\t: 48.00\nCPU implementer\t: 0x41\n")
+
+        assert linux_cpu_model(cpuinfo) is None
+
+    def test_missing_linux_cpuinfo_gives_none(self, tmp_path: Path) -> None:
+        assert linux_cpu_model(tmp_path / "does-not-exist") is None
+
+    @pytest.mark.skipif(sys.platform != "darwin", reason="sysctl's CPU brand string only exists on macOS")
+    def test_reads_model_name_on_macos(self) -> None:
+        assert macos_cpu_model()
+
+    @pytest.mark.skipif(sys.platform == "darwin", reason="tests the result on other operating systems")
+    def test_macos_lookup_gives_none_elsewhere(self) -> None:
+        assert macos_cpu_model() is None
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="the registry only exists on Windows")
+    def test_reads_model_name_on_windows(self) -> None:
+        assert windows_cpu_model()
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="tests the result on other operating systems")
+    def test_windows_lookup_gives_none_elsewhere(self) -> None:
+        assert windows_cpu_model() is None
+
+    def test_unknown_operating_system_falls_back_to_platform_processor(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(platform, "system", lambda: "Plan9")
+        monkeypatch.setattr(platform, "processor", lambda: "arm")
+
+        assert cpu_model() == "arm"
+
+    def test_no_information_at_all_gives_unknown_cpu(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(platform, "system", lambda: "Plan9")
+        monkeypatch.setattr(platform, "processor", lambda: "")
+
+        assert cpu_model() == "unknown CPU"
 
 
 @pytest.mark.usefixtures("unseeded_afterwards")

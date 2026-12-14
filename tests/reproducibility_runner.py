@@ -4,6 +4,8 @@
 import argparse
 import json
 import logging
+import platform
+import subprocess
 import sys
 from pathlib import Path
 from pprint import pformat
@@ -32,6 +34,61 @@ def select_panels(algorithm: str, backend: str, seed: int, number_selections: in
     return [sorted(panel) for panel in panels]
 
 
+def linux_cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
+    """The CPU model name from Linux's /proc/cpuinfo, or None if it cannot be read."""
+    try:
+        lines = cpuinfo.read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        if line.startswith("model name"):
+            return line.split(":", 1)[1].strip() or None
+    return None
+
+
+def macos_cpu_model() -> str | None:
+    """The CPU model name from macOS's sysctl, such as "Apple M2", or None if it cannot be read."""
+    try:
+        result = subprocess.run(
+            ["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def windows_cpu_model() -> str | None:
+    """The CPU model name from the Windows registry, or None if it cannot be read."""
+    if sys.platform != "win32":
+        return None
+    # winreg only exists on Windows
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            name, _ = winreg.QueryValueEx(key, "ProcessorNameString")
+    except OSError:
+        return None
+    return str(name).strip() or None
+
+
+def cpu_model() -> str:
+    """The CPU's model name, as precisely as this operating system reports it."""
+    lookups = {"Linux": linux_cpu_model, "Darwin": macos_cpu_model, "Windows": windows_cpu_model}
+    lookup = lookups.get(platform.system())
+    model = lookup() if lookup else None
+    # platform.processor() is vaguer, e.g. "arm" on macOS, and can be empty on Linux
+    return model or platform.processor() or "unknown CPU"
+
+
+def describe_platform() -> str:
+    """The operating system, architecture and CPU, which can all change the panels a seed selects."""
+    return f"{platform.system()} {platform.machine()}, {cpu_model()}"
+
+
 def golden_panels(backend: str) -> dict[tuple[str, str], dict[int, list[str]]]:
     return {
         (algorithm, backend): {seed: select_panels(algorithm, backend, seed)[0] for seed in GOLDEN_SEEDS}
@@ -53,7 +110,9 @@ def parse_args(args: list[str]) -> argparse.Namespace:
     select.add_argument("seed", type=int, help="random number seed for the selection")
     select.add_argument("output_path", type=Path, help="file to write the selected panels to, as JSON")
 
-    golden = subparsers.add_parser("golden", help="print the panels to paste into GOLDEN_PANELS")
+    golden = subparsers.add_parser(
+        "golden", help="print the panels to add to GOLDEN_PANELS, and the platform they came from"
+    )
     golden.add_argument("backend", nargs="?", default=LEGACY_BACKEND, help="solver backend (default: %(default)s)")
 
     return parser.parse_args(args)
@@ -63,6 +122,7 @@ def main(args: list[str]) -> None:
     options = parse_args(args)
     logging.disable(logging.CRITICAL)
     if options.command == "golden":
+        sys.stdout.write(f"# seen on: {describe_platform()}\n")
         sys.stdout.write(pformat(golden_panels(options.backend), width=100, compact=True) + "\n")
         return
     panels = select_panels(options.algorithm, options.backend, options.seed)

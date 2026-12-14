@@ -293,9 +293,20 @@ With a seed set, running the selection again selects exactly the same people, pr
 - the people and feature data, including the order of the rows
 - the selection algorithm and the solver backend (different backends select different panels from the same seed)
 - the installed versions of this library and of the solver libraries it uses (highspy, mip, cvxpy, scs, numpy)
-- the machine: results have only been verified to repeat on the same platform
+- the machine: results have only been verified to repeat on the same platform, and the CPU can matter (see below)
 
 This holds for the `legacy`, `maximin` and `nash` algorithms. It is not currently guaranteed for `diversimax`, and has not been verified for `leximin`.
+
+#### What can change the panel a seed selects
+
+Our aim is that someone given the seed and the other inputs can rerun a selection and confirm that the algorithm really produced the panel. What we know so far:
+
+- **The `legacy` algorithm** does its arithmetic in plain Python, so it should select the same panel on any machine.
+- **The `maximin` and `nash` algorithms** rely on compiled numerical solvers. When two possible panels are very nearly tied, the solver's floating point arithmetic decides between them, and that can depend on the CPU. We have seen `nash` with `highspy` select a different panel for some seeds on Intel Xeon (Granite Rapids) CPUs than on AMD EPYC and Ryzen CPUs, with everything else identical. `maximin` gave the same panels on all of those CPUs.
+- **The Python version and the amount of memory** have not changed the panel in any run we have seen.
+- **Other operating systems and ARM CPUs** have not been tested yet.
+
+So to reproduce a `maximin` or `nash` selection exactly, also record the operating system and the CPU model it was run on. See [Randomness and Reproducibility](benchmarking.md#randomness-and-reproducibility) in the benchmarking docs for the details and how we test for this.
 
 A seed of `0` (the default) means no seed: each run is a fresh random selection.
 

@@ -232,4 +232,51 @@ Results are saved to `benchmarks/results/`:
 - You need specific CBC solver features
 - You're comparing solver implementations
 
-Each backend gives reproducible results for a given random seed, but the two backends select different panels from the same seed, so a selection can only be reproduced using the backend that made it.
+Each backend gives reproducible results for a given random seed, but the two backends select different panels from the same seed, so a selection can only be reproduced using the backend that made it, and for `nash` possibly only on the same kind of CPU - see [Randomness and Reproducibility](#randomness-and-reproducibility).
+
+## Randomness and Reproducibility
+
+With a random seed set, a selection should be repeatable: anyone with the seed and the other inputs (see [Random Seeds](concepts.md#random-seeds)) can run it again and check they get the same panel. This section records what we have found can break that, and how the tests track it.
+
+### How it is tested
+
+`tests/test_reproducibility.py` checks that:
+
+- the same seed gives the same panel twice in one process, and in two fresh processes with different `PYTHONHASHSEED` values (which changes the iteration order of sets of strings)
+- different seeds give different panels
+- seeds 1, 2 and 3 select known "golden" panels from a synthetic dataset, for `legacy`, `maximin` and `nash` on `highspy`
+
+The golden panels are stored as a list of **variants** for each algorithm and backend. A variant is the set of panels every seed selected on some platform, along with a note of the platforms it has been seen on. A run passes if it matches any one variant. When it matches none, the failure reports the operating system, architecture and CPU model along with the panels it got, so a new variant can be recorded. To print the panels for the current machine:
+
+```bash
+uv run python -m tests.reproducibility_runner golden [backend]
+```
+
+The number of variants is a measure of how reproducible each algorithm is in practice. One variant means it has given the same answer on every platform tried. Each extra variant marks something else that must be recorded to reproduce a selection exactly.
+
+### Findings so far
+
+| Algorithm / backend | Variants | What changes the panel             |
+| ------------------- | -------- | ---------------------------------- |
+| `legacy`            | 1        | nothing seen                       |
+| `maximin`/`highspy` | 1        | nothing seen                       |
+| `nash`/`highspy`    | 2        | CPU vendor or generation (seed 3) |
+
+Platforms tried, all on Linux x86_64:
+
+- GitHub Actions `ubuntu-latest` runners: AMD EPYC 7763 (Zen 3), 9V74 (Zen 4) and 9V45 (Zen 5), and Intel Xeon 6973P-C and 6975P-C (Granite Rapids)
+- a laptop with an AMD Ryzen 7 Pro 7735U
+
+On the Intel runners, `nash` with `highspy` selected a different panel for seed 3, the same different panel every time. The Python version (3.12, 3.13, 3.14), installed packages, OS image and memory were identical, and seeds 1 and 2 agreed. Across 12 CI jobs, every Intel job gave the second variant and every AMD job gave the first.
+
+The AMD Zen 4 and Zen 5 runners have AVX-512 just like the Intel runners, and use the same OpenBLAS kernel, so AVX-512 on its own does not explain the difference. The Intel CPUs are the only ones with the newer `AVX512_SPR` and AMX extensions, and the only Intel CPUs tried. We have not yet found which library makes the different choice (highspy, or numpy/OpenBLAS beneath it).
+
+Because GitHub assigns runners from a mixed pool, a CI job can land on either kind of CPU. Before both variants were recorded, this made the golden panel test look flaky, and look like it depended on the Python version. The CI test job logs the runner's CPU, memory and numpy SIMD support, so a failure can be matched to its hardware.
+
+### Not yet tested
+
+- Windows and macOS
+- ARM CPUs (including Apple Silicon)
+- the `mip` backend's golden panels, and `leximin` and `diversimax`
+
+Running the reproducibility tests on these platforms, and recording any new variants, will show which other details need to be kept alongside a seed.
