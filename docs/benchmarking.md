@@ -246,7 +246,7 @@ With a random seed set, a selection should be repeatable: anyone with the seed a
 - different seeds give different panels
 - seeds 1, 2 and 3 select known "golden" panels from a synthetic dataset, for `legacy`, `maximin` and `nash` on `highspy`
 
-The golden panels are stored as a list of **variants** for each algorithm and backend. A variant is the set of panels every seed selected on some platform, along with a note of the platforms it has been seen on. A run passes if it matches any one variant. When it matches none, the failure reports the operating system, architecture and CPU model along with the panels it got, so a new variant can be recorded. To print the panels for the current machine:
+The golden panels are stored as a list of **variants** for each algorithm and backend. A variant is the set of panels every seed selected on some platform, along with a note of the platforms it has been seen on. A run passes if it matches any one variant. Whether it passes or fails, the end of the pytest output has a "golden panel variants" section saying which variant each algorithm matched and on what platform, so passing CI runs also show which platforms give which variant. When it matches none, the failure reports the operating system, architecture and CPU model along with the panels it got, so a new variant can be recorded. To print the panels for the current machine:
 
 ```bash
 uv run python -m tests.reproducibility_runner golden [backend]

@@ -6,13 +6,15 @@ import os
 import platform
 import subprocess
 import sys
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import ClassVar, NamedTuple
 
 import pytest
 
 from sortition_algorithms.utils import GenRandom, GenSecrets, random_provider, set_random_provider
+from tests.conftest import GOLDEN_MATCHES
 from tests.reproducibility_runner import (
     GOLDEN_SEEDS,
     cpu_model,
@@ -134,6 +136,19 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
 }
 
 
+def describe_golden_match(
+    algorithm: str, backend: str, actual: dict[int, list[str]], variants: list[GoldenVariant]
+) -> str:
+    """One line saying which recorded variant, if any, these panels match, and on what platform."""
+    for number, variant in enumerate(variants, start=1):
+        if actual == variant.panels:
+            match = f"variant {number} of {len(variants)} (seen on: {'; '.join(variant.seen_on)})"
+            break
+    else:
+        match = f"none of its {len(variants)} variants"
+    return f"{algorithm} on {backend} matched {match}, on {describe_platform()}"
+
+
 @pytest.fixture(params=ALGORITHM_BACKENDS, ids=lambda pair: f"{pair[0]}-{pair[1]}")
 def algorithm_and_backend(request: pytest.FixtureRequest) -> tuple[str, str]:
     algorithm, backend = request.param
@@ -209,7 +224,9 @@ class TestSeededSelection:
 
         assert len(panels) >= 2
 
-    def test_seed_gives_expected_panel(self, algorithm_and_backend: tuple[str, str]) -> None:
+    def test_seed_gives_expected_panel(
+        self, algorithm_and_backend: tuple[str, str], record_golden_match: Callable[[str], None]
+    ) -> None:
         """The seeds select one of the variants recorded in GOLDEN_PANELS - see the comment there if this fails."""
         algorithm, backend = algorithm_and_backend
 
@@ -221,6 +238,7 @@ class TestSeededSelection:
                 f"this run on {describe_platform()} gave {actual}"
             )
         variants = GOLDEN_PANELS[algorithm, backend]
+        record_golden_match(describe_golden_match(algorithm, backend, actual, variants))
         assert actual in [variant.panels for variant in variants], (
             f"{algorithm} on {backend} matched none of its {len(variants)} recorded variants; "
             f"this run on {describe_platform()} gave {actual}"
@@ -250,6 +268,60 @@ class TestGoldenPanels:
         panels = [variant.panels for variant in GOLDEN_PANELS[key]]
 
         assert all(panels[i] != panels[j] for i in range(len(panels)) for j in range(i + 1, len(panels)))
+
+
+class TestGoldenMatchReport:
+    VARIANTS: ClassVar[list[GoldenVariant]] = [
+        GoldenVariant(seen_on=("platform A",), panels={1: ["p001"]}),
+        GoldenVariant(seen_on=("platform B", "platform C"), panels={1: ["p002"]}),
+    ]
+
+    def test_names_the_matching_variant_and_where_it_was_seen(self) -> None:
+        line = describe_golden_match("nash", "highspy", {1: ["p002"]}, self.VARIANTS)
+
+        assert line == (
+            f"nash on highspy matched variant 2 of 2 (seen on: platform B; platform C), on {describe_platform()}"
+        )
+
+    def test_says_when_no_variant_matches(self) -> None:
+        line = describe_golden_match("nash", "highspy", {1: ["p003"]}, self.VARIANTS)
+
+        assert line == f"nash on highspy matched none of its 2 variants, on {describe_platform()}"
+
+    def test_recorded_lines_are_stored_for_the_summary(
+        self, record_golden_match: Callable[[str], None], pytestconfig: pytest.Config
+    ) -> None:
+        record_golden_match("a line for the summary")
+        try:
+            assert "a line for the summary" in pytestconfig.stash[GOLDEN_MATCHES]
+        finally:
+            # keep the real summary for this run free of the test's line
+            pytestconfig.stash[GOLDEN_MATCHES].remove("a line for the summary")
+
+    @pytest.mark.slow
+    def test_summary_section_appears_when_the_tests_pass(self) -> None:
+        """A run of the golden panel test prints which variant matched, even though it passed."""
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "tests/test_reproducibility.py",
+                "-k",
+                "test_seed_gives_expected_panel and legacy",
+                "-p",
+                "no:cacheprovider",
+            ],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "golden panel variants" in result.stdout
+        assert f"legacy on highspy matched variant 1 of 1 (seen on: {GITHUB_AMD}" in result.stdout
+        assert describe_platform() in result.stdout
 
 
 class TestDescribePlatform:
