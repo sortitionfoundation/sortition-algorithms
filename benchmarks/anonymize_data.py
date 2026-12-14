@@ -207,18 +207,18 @@ def anonymize_people(
                 # only need ID and address columns) so leave the value blank.
                 new_row[new_col] = ""
                 continue
-            old_value = row[feature_name]
+            person_value = row[feature_name]
             # Handle case-insensitive matching
             value_map = feature_value_maps[feature_name]
             new_value = None
-            for old_val, mapped_val in value_map.items():
-                if old_val.lower() == old_value.lower():
-                    new_value = mapped_val
+            for known_value, anonymized_value in value_map.items():
+                if known_value.lower() == person_value.lower():
+                    new_value = anonymized_value
                     break
             if new_value is None:
                 # Value not in features CSV, create a placeholder
                 print(
-                    f"unknown! Row: {row_idx} Feature: {feature_name}, value: {old_val}, possible values: {', '.join(value_map.keys())}"
+                    f"unknown! Row: {row_idx} Feature: {feature_name}, value: {person_value}, possible values: {', '.join(value_map.keys())}"
                 )
                 new_value = f"f{list(feature_info.keys()).index(feature_name) + 1}unknown"
             new_row[new_col] = new_value

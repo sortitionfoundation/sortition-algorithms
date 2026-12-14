@@ -135,6 +135,27 @@ class TestAnonymizePeople:
             "address2": "a2value2",
         }
 
+    def test_unknown_feature_value_reports_the_value(self, capsys):
+        rows = [{"pid": "x", "Gender": "Other"}]
+        feature_info = {"Gender": ["Male", "Female"]}
+        feature_name_map, feature_value_maps = create_feature_mappings(feature_info)
+
+        _, new_rows = anonymize_people(
+            rows,
+            "pid",
+            create_id_mapping(rows, "pid"),
+            feature_info,
+            feature_name_map,
+            feature_value_maps,
+            [],
+            {},
+            {},
+        )
+
+        assert new_rows[0]["feature1"] == "f1unknown"
+        output = capsys.readouterr().out
+        assert "unknown! Row: 1 Feature: Gender, value: Other, possible values: Male, Female" in output
+
 
 class TestAnonymizeFiles:
     def test_already_selected_written_with_compatible_columns(self, tmp_path, capsys):
