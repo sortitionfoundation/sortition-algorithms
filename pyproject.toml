@@ -62,7 +62,7 @@ dev = [
   "tomli-w>=1.2.0",
   "types-requests>=2.32.4.20250913",
   "pandas-stubs>=2.3.3.251201",
-  "memray>=1.19.1",
+  "memray>=1.19.1 ; sys_platform != 'win32'",
   # Note: mip is NOT included here - it causes tests to hang intermittently.
   # MipSolver tests are automatically skipped when mip is not installed.
   # Install with `uv pip install mip` to run MipSolver tests locally if needed.
