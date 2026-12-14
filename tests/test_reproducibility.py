@@ -361,12 +361,27 @@ class TestCpuModel:
 
         assert linux_cpu_model(cpuinfo) == "Intel(R) Xeon(R) 6973P-C"
 
-    def test_linux_cpuinfo_without_model_name_gives_none(self, tmp_path: Path) -> None:
-        """ARM Linux's cpuinfo has no "model name" line."""
+    def test_reads_implementer_and_part_from_arm_linux_cpuinfo(self, tmp_path: Path) -> None:
+        """ARM Linux's cpuinfo has no "model name" line, but the implementer and part identify the CPU."""
+        cpuinfo = tmp_path / "cpuinfo"
+        cpuinfo.write_text(
+            "processor\t: 0\nBogoMIPS\t: 2000.00\nCPU implementer\t: 0x41\nCPU part\t: 0xd4f\n\n"
+            "processor\t: 1\nBogoMIPS\t: 2000.00\nCPU implementer\t: 0x41\nCPU part\t: 0xd4f\n"
+        )
+
+        assert linux_cpu_model(cpuinfo) == "ARM CPU implementer 0x41 part 0xd4f"
+
+    def test_linux_cpuinfo_without_model_name_or_part_gives_none(self, tmp_path: Path) -> None:
         cpuinfo = tmp_path / "cpuinfo"
         cpuinfo.write_text("processor\t: 0\nBogoMIPS\t: 48.00\nCPU implementer\t: 0x41\n")
 
         assert linux_cpu_model(cpuinfo) is None
+
+    def test_reads_model_name_from_the_first_processor(self, tmp_path: Path) -> None:
+        cpuinfo = tmp_path / "cpuinfo"
+        cpuinfo.write_text("processor\t: 0\nmodel name\t: First CPU\n\nprocessor\t: 1\nmodel name\t: Second CPU\n")
+
+        assert linux_cpu_model(cpuinfo) == "First CPU"
 
     def test_missing_linux_cpuinfo_gives_none(self, tmp_path: Path) -> None:
         assert linux_cpu_model(tmp_path / "does-not-exist") is None

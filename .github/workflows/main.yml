@@ -41,8 +41,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # windows-latest is x86_64 and macos-latest is Apple Silicon (arm64)
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # ubuntu-latest and windows-latest are x86_64, macos-latest is Apple Silicon,
+        # and the -arm runners are ARM64
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm, windows-11-arm]
         python-version: ["3.12", "3.13", "3.14"]
       fail-fast: false
     defaults:

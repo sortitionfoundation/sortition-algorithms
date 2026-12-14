@@ -35,14 +35,24 @@ def select_panels(algorithm: str, backend: str, seed: int, number_selections: in
 
 
 def linux_cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
-    """The CPU model name from Linux's /proc/cpuinfo, or None if it cannot be read."""
+    """The CPU model name from Linux's /proc/cpuinfo, or None if it cannot be read.
+
+    ARM CPUs have no "model name" line, so for them this gives the implementer and part
+    codes instead, which identify the CPU design (lscpu translates them into names).
+    """
     try:
         lines = cpuinfo.read_text().splitlines()
     except OSError:
         return None
+    fields: dict[str, str] = {}
     for line in lines:
-        if line.startswith("model name"):
-            return line.split(":", 1)[1].strip() or None
+        key, _, value = line.partition(":")
+        # setdefault keeps the first processor's values
+        fields.setdefault(key.strip(), value.strip())
+    if fields.get("model name"):
+        return fields["model name"]
+    if fields.get("CPU implementer") and fields.get("CPU part"):
+        return f"ARM CPU implementer {fields['CPU implementer']} part {fields['CPU part']}"
     return None
 
 
