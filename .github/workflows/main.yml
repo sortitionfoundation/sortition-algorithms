@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # the full test matrix: every Python version on every platform
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
 
 jobs:
   quality:
@@ -45,7 +49,15 @@ jobs:
         # and ubuntu-24.04-arm is ARM64. windows-11-arm is left out because some of
         # cvxpy's dependencies have no wheels for it (see docs/benchmarking.md)
         os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm]
-        python-version: ["3.12", "3.13", "3.14"]
+        # The Python version has never changed the golden panels on a given platform, so
+        # pushes run only the newest Python everywhere, plus the older ones on Linux below.
+        # The weekly scheduled run, or a manual run, tests every version on every platform.
+        python-version: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["3.12", "3.13", "3.14"]' || '["3.14"]') }}
+        include:
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
       fail-fast: false
     defaults:
       run:

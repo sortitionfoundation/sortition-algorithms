@@ -282,7 +282,7 @@ On ARM Linux (Arm Neoverse-N2), `maximin` gave the same panels as Apple Silicon,
 
 Windows on ARM (`windows-11-arm` runners) could not install the library at all. `cvxpy`, a dependency of the library itself (used by `nash`), and three of its dependencies (`clarabel`, `osqp` and `sparsediffpy`) have no ready-built wheels for Windows on ARM, and building `sparsediffpy` from source failed because it could not find an OpenBLAS library. So a selection cannot currently be run, or checked, on Windows on ARM without building those packages by hand.
 
-Because GitHub assigns runners from a mixed pool, a CI job can land on either kind of CPU. Before both variants were recorded, this made the golden panel test look flaky, and look like it depended on the Python version. The CI test job logs the runner's CPU, memory and numpy SIMD support, so a failure can be matched to its hardware.
+Because GitHub assigns runners from a mixed pool, a CI job can land on either kind of CPU. Before both variants were recorded, this made the golden panel test look flaky, and look like it depended on the Python version. The CI test job logs the runner's CPU, memory and numpy SIMD support, so a failure can be matched to its hardware. Every push runs the tests with Python 3.14 on Linux x86_64, Linux ARM64, Windows x86_64 and macOS Apple Silicon, and with Python 3.12 and 3.13 on Linux x86_64. A weekly scheduled run, which can also be started by hand, runs every Python version on every platform, to check that the Python version still makes no difference.
 
 ### Not yet tested
 
