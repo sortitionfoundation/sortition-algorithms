@@ -35,10 +35,12 @@ ALGORITHM_BACKENDS = [
 ]
 
 # The platforms where the variants below have been seen.
-GITHUB_AMD = "Linux x86_64, AMD EPYC 7763, 9V45 and 9V74 (GitHub Actions)"
-GITHUB_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actions)"
-GITHUB_APPLE = "Darwin arm64, Apple M1 (Virtual) (GitHub Actions)"
-GITHUB_WINDOWS = "Windows AMD64, AMD EPYC 9V45 and Intel Xeon Platinum 8370C (GitHub Actions)"
+GITHUB_LINUX_AMD = "Linux x86_64, AMD EPYC 7763, 9V45 and 9V74 (GitHub Actions)"
+GITHUB_LINUX_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actions)"
+GITHUB_APPLE = "Darwin arm64, Apple M1 and M2 Pro (Virtual) (GitHub Actions)"
+# the Windows runners split by CPU, not by vendor: the EPYC 7763 is the only one without AVX-512
+GITHUB_WINDOWS_ZEN3 = "Windows AMD64, AMD EPYC 7763 (GitHub Actions)"
+GITHUB_WINDOWS_AVX512 = "Windows AMD64, AMD EPYC 9V45 and 9V74, and Intel Xeon Platinum 8370C (GitHub Actions)"
 LOCAL_RYZEN = "Linux x86_64, AMD Ryzen 7 Pro 7735U"
 
 
@@ -58,18 +60,25 @@ class GoldenVariant(NamedTuple):
 #
 #     uv run python -m tests.reproducibility_runner golden [backend]
 #
-# The same seed can also select a different panel on a different CPU, because the solvers'
-# floating point arithmetic can break near-ties differently. So each entry is a list of
-# variants. A run passes if it matches any one variant for every seed; the variants and
-# their seen_on platforms record which differences in hardware change the result. When the
-# test fails on a new platform, it reports the platform and the panels it gave, so a new
-# variant can be added once the difference is understood.
+# The same seed can also select a different panel on a different CPU or operating system,
+# because the solvers' floating point arithmetic can break near-ties differently. So each
+# entry is a list of variants. A run passes if it matches any one variant for every seed;
+# the variants and their seen_on platforms record which differences in platform change the
+# result. The end of the test output says which variant matched on this platform, so keep
+# seen_on up to date from CI runs. When the test fails on a new platform, it reports the
+# platform and the panels it gave, so a new variant can be added.
 #
 # Backends with no entry here are reported as expected failures, showing the panels they gave.
 GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
     ("legacy", "highspy"): [
         GoldenVariant(
-            seen_on=(GITHUB_AMD, GITHUB_INTEL, LOCAL_RYZEN),
+            seen_on=(
+                GITHUB_LINUX_AMD,
+                GITHUB_LINUX_INTEL,
+                GITHUB_WINDOWS_ZEN3,
+                GITHUB_WINDOWS_AVX512,
+                LOCAL_RYZEN,
+            ),
             panels={
                 1: ["p000", "p001", "p004", "p017", "p027", "p031", "p036", "p042", "p043", "p051"],
                 2: ["p000", "p002", "p007", "p015", "p016", "p024", "p032", "p038", "p042", "p059"],
@@ -79,7 +88,13 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
     ],
     ("maximin", "highspy"): [
         GoldenVariant(
-            seen_on=(GITHUB_AMD, GITHUB_INTEL, LOCAL_RYZEN),
+            seen_on=(
+                GITHUB_LINUX_AMD,
+                GITHUB_LINUX_INTEL,
+                GITHUB_WINDOWS_ZEN3,
+                GITHUB_WINDOWS_AVX512,
+                LOCAL_RYZEN,
+            ),
             panels={
                 1: ["p000", "p013", "p023", "p025", "p027", "p031", "p039", "p040", "p042", "p057"],
                 2: ["p002", "p004", "p008", "p016", "p028", "p035", "p040", "p042", "p051", "p052"],
@@ -98,23 +113,23 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
     ],
     ("nash", "highspy"): [
         GoldenVariant(
-            seen_on=(GITHUB_AMD, LOCAL_RYZEN),
+            seen_on=(GITHUB_LINUX_AMD, GITHUB_WINDOWS_ZEN3, LOCAL_RYZEN),
             panels={
                 1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
                 2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
                 3: ["p006", "p009", "p013", "p026", "p032", "p034", "p037", "p048", "p052", "p056"],
             },
         ),
-        # differs from the AMD variant only for seed 3
+        # differs from the first variant only for seed 3
         GoldenVariant(
-            seen_on=(GITHUB_INTEL,),
+            seen_on=(GITHUB_LINUX_INTEL,),
             panels={
                 1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
                 2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
                 3: ["p008", "p010", "p012", "p015", "p031", "p033", "p045", "p049", "p052", "p056"],
             },
         ),
-        # differs from the AMD variant for seeds 1 and 2, and from the Intel variant for every seed
+        # differs from the first variant for seeds 1 and 2, and from the second for every seed
         GoldenVariant(
             seen_on=(GITHUB_APPLE,),
             panels={
@@ -123,9 +138,9 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
                 3: ["p006", "p009", "p013", "p026", "p032", "p034", "p037", "p048", "p052", "p056"],
             },
         ),
-        # seed 1 matches the AMD and Intel variants, seed 3 matches the Intel variant, and seed 2 matches none
+        # seed 1 matches the first two variants, seed 3 matches the second, and seed 2 matches none
         GoldenVariant(
-            seen_on=(GITHUB_WINDOWS,),
+            seen_on=(GITHUB_WINDOWS_AVX512,),
             panels={
                 1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
                 2: ["p005", "p006", "p013", "p027", "p028", "p029", "p031", "p034", "p043", "p057"],
@@ -320,7 +335,7 @@ class TestGoldenMatchReport:
 
         assert result.returncode == 0, result.stdout + result.stderr
         assert "golden panel variants" in result.stdout
-        assert f"legacy on highspy matched variant 1 of 1 (seen on: {GITHUB_AMD}" in result.stdout
+        assert f"legacy on highspy matched variant 1 of 1 (seen on: {GITHUB_LINUX_AMD}" in result.stdout
         assert describe_platform() in result.stdout
 
 
