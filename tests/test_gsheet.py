@@ -285,12 +285,14 @@ def test_gsheet_info_is_frozen():
 
 
 def test_make_gsheet_client_authorises_with_backoff_and_timeout():
+    auth_path = Path("/some/auth.json")
     with (
         patch.object(gsheet.ServiceAccountCredentials, "from_json_keyfile_name") as from_keyfile,
         patch.object(gsheet.gspread, "authorize") as authorize,
     ):
-        client = make_gsheet_client(Path("/some/auth.json"), request_timeout=(5, 30))
-    from_keyfile.assert_called_once_with("/some/auth.json", GSHEET_SCOPE)
+        client = make_gsheet_client(auth_path, request_timeout=(5, 30))
+    # str() gives the separators of the operating system the test runs on
+    from_keyfile.assert_called_once_with(str(auth_path), GSHEET_SCOPE)
     authorize.assert_called_once_with(from_keyfile.return_value, http_client=gspread.BackOffHTTPClient)
     assert client is authorize.return_value
     client.set_timeout.assert_called_once_with((5, 30))
