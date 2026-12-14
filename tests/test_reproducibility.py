@@ -40,7 +40,9 @@ GITHUB_LINUX_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actio
 GITHUB_APPLE = "Darwin arm64, Apple M1 and M2 Pro (Virtual) (GitHub Actions)"
 # the Windows runners split by CPU, not by vendor: the EPYC 7763 is the only one without AVX-512
 GITHUB_WINDOWS_ZEN3 = "Windows AMD64, AMD EPYC 7763 (GitHub Actions)"
-GITHUB_WINDOWS_AVX512 = "Windows AMD64, AMD EPYC 9V45 and 9V74, and Intel Xeon Platinum 8370C (GitHub Actions)"
+GITHUB_WINDOWS_AVX512 = (
+    "Windows AMD64, AMD EPYC 9V45 and 9V74, and Intel Xeon Platinum 8370C and 8573C (GitHub Actions)"
+)
 LOCAL_RYZEN = "Linux x86_64, AMD Ryzen 7 Pro 7735U"
 
 

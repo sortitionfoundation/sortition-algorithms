@@ -266,7 +266,7 @@ Platforms tried:
 
 - GitHub Actions `ubuntu-latest` runners (Linux x86_64): AMD EPYC 7763 (Zen 3), 9V74 (Zen 4) and 9V45 (Zen 5), and Intel Xeon 6973P-C and 6975P-C (Granite Rapids)
 - GitHub Actions `macos-latest` runners (macOS arm64): Apple M1 and M2 Pro (Virtual)
-- GitHub Actions `windows-latest` runners (Windows Server 2025, x86_64): AMD EPYC 7763, 9V45 and 9V74, and Intel Xeon Platinum 8370C (Ice Lake)
+- GitHub Actions `windows-latest` runners (Windows Server 2025, x86_64): AMD EPYC 7763, 9V45 and 9V74, and Intel Xeon Platinum 8370C (Ice Lake) and 8573C (Emerald Rapids)
 - a laptop running Linux on an AMD Ryzen 7 Pro 7735U
 
 On the Intel runners, `nash` with `highspy` selected a different panel for seed 3, the same different panel every time. The Python version (3.12, 3.13, 3.14), installed packages, OS image and memory were identical, and seeds 1 and 2 agreed. Across 12 CI jobs, every Intel job gave the second variant and every AMD job gave the first.
@@ -275,7 +275,7 @@ The AMD Zen 4 and Zen 5 runners have AVX-512 just like the Intel runners, and us
 
 On Apple Silicon, compared with the AMD variant, `maximin` selected a different panel for seed 2, and `nash` for seeds 1 and 2, while its seed 3 panel matched AMD rather than Intel. So the variants are not a simple progression: each platform breaks a different set of near-ties. All three Python versions, and both the M1 and M2 Pro, gave identical panels on Apple Silicon.
 
-On Windows, the runners split by CPU. The AMD EPYC 9V45 and 9V74 and the Intel Xeon Platinum 8370C, which all have AVX-512, gave the same `nash` panels as each other: seed 1 matched the Linux AMD and Intel variants, seed 3 matched the Linux Intel variant, and seed 2 matched no other platform. The AMD EPYC 7763, which has no AVX-512, gave the Linux AMD variant on Windows too. On Linux, though, the 9V45 and 9V74 also gave the Linux AMD variant, so AVX-512 alone does not explain the difference: it is the combination of CPU and operating system (or how the libraries are built for it) that matters. On Windows, numpy detected only `X86_V3` on every runner, even those where it detected `X86_V4` (AVX-512) on Linux, while OpenBLAS chose its Haswell kernel on the 7763 and its SkylakeX kernel on the others.
+On Windows, the runners split by CPU. The AMD EPYC 9V45 and 9V74 and the Intel Xeon Platinum 8370C and 8573C, which all have AVX-512, gave the same `nash` panels as each other: seed 1 matched the Linux AMD and Intel variants, seed 3 matched the Linux Intel variant, and seed 2 matched no other platform. The AMD EPYC 7763, which has no AVX-512, gave the Linux AMD variant on Windows too. On Linux, though, the 9V45 and 9V74 also gave the Linux AMD variant, so AVX-512 alone does not explain the difference: it is the combination of CPU and operating system (or how the libraries are built for it) that matters. On Windows, numpy detected only `X86_V3` on every runner, even those where it detected `X86_V4` (AVX-512) on Linux, while OpenBLAS chose its Haswell kernel on the 7763 and its SkylakeX kernel on the others.
 
 Because GitHub assigns runners from a mixed pool, a CI job can land on either kind of CPU. Before both variants were recorded, this made the golden panel test look flaky, and look like it depended on the Python version. The CI test job logs the runner's CPU, memory and numpy SIMD support, so a failure can be matched to its hardware.
 
