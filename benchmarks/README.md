@@ -26,4 +26,12 @@ uv run python -m benchmarks.anonymize_data \
     --features data/features.csv \
     --settings data/settings.toml \
     --output-dir anonymized/
+
+# Anonymize data including an already selected people file
+uv run python -m benchmarks.anonymize_data \
+    --people data/candidates.csv \
+    --already-selected data/already_selected.csv \
+    --features data/features.csv \
+    --settings data/settings.toml \
+    --output-dir anonymized/
 ```

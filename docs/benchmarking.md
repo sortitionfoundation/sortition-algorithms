@@ -162,13 +162,46 @@ This creates anonymized versions of your files that:
 - Remove all personal information (names, emails, addresses)
 - Rename columns to generic names (`feature1`, `feature2`, etc.)
 - Rename values to generic names (`f1value1`, `f1value2`, etc.)
-- Preserve duplicate address detection (same addresses stay same)
+- Preserve duplicate address detection (same addresses stay same, ignoring case and surrounding whitespace, as the selection does)
 - Maintain identical feature distributions for benchmarking
 
 The output includes:
 - `people.csv` - Anonymized people data
+- `already_selected.csv` - Anonymized already selected people (only with `--already-selected`)
 - `features.csv` - Features with renamed values
 - `settings.toml` - Updated settings with new column names
+
+### Already selected people
+
+To benchmark a run that uses `--already-selected-csv`, pass the already selected file too:
+
+```bash
+uv run python -m benchmarks.anonymize_data \
+    --people data/candidates.csv \
+    --already-selected data/already_selected.csv \
+    --features data/features.csv \
+    --settings data/settings.toml \
+    --output-dir anonymized/
+```
+
+Both people files are anonymized with the same mappings, so:
+
+- `already_selected.csv` has the same columns as `people.csv` (feature columns missing from the input are left blank)
+- an address in the already selected file still matches the same address in the people file
+- a person in both files gets the same anonymized ID
+
+You can then run the selection on the anonymized files:
+
+```bash
+uv run sortition csv \
+    --settings anonymized/settings.toml \
+    --features-csv anonymized/features.csv \
+    --people-csv anonymized/people.csv \
+    --already-selected-csv anonymized/already_selected.csv \
+    --selected-csv selected.csv \
+    --remaining-csv remaining.csv \
+    --number-wanted 30
+```
 
 ## Metrics Collected
 

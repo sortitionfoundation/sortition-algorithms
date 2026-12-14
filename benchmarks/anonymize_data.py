@@ -9,12 +9,18 @@ preserving the characteristics that affect solver difficulty:
 - Duplicate addresses remain duplicates
 - All other identifying information is removed
 
+An already selected people file can also be given. It is anonymized with the
+same mappings as the people file, so the two outputs have the same columns,
+matching addresses still match and an ID present in both files keeps the same
+anonymized ID.
+
 Usage:
     uv run python -m benchmarks.anonymize_data \\
         --people input_people.csv \\
         --features input_features.csv \\
         --settings settings.toml \\
-        --output-dir anonymized/
+        --output-dir anonymized/ \\
+        [--already-selected input_already_selected.csv]
 """
 
 import argparse
@@ -102,6 +108,28 @@ def create_feature_mappings(
     return feature_name_map, feature_value_maps
 
 
+def create_id_mapping(people_rows: list[dict[str, str]], id_column: str) -> dict[str, str]:
+    """Create a mapping from original IDs to sequential anonymized IDs.
+
+    Pass the rows of every file being anonymized together, so that a person
+    who appears in more than one file gets the same anonymized ID in each.
+
+    Returns:
+        dict mapping old_id -> new_id (e.g., "nb12345" -> "1")
+    """
+    id_map: dict[str, str] = {}
+    for row in people_rows:
+        old_id = row.get(id_column, "").strip()
+        if old_id not in id_map:
+            id_map[old_id] = str(len(id_map) + 1)
+    return id_map
+
+
+def normalise_address_value(value: str) -> str:
+    """Normalise an address value the same way the selection code compares addresses."""
+    return value.strip().lower()
+
+
 def create_address_mappings(
     people_rows: list[dict[str, str]],
     address_columns: list[str],
@@ -109,6 +137,12 @@ def create_address_mappings(
     """Create mappings for anonymizing address columns.
 
     Preserves duplicate detection by mapping identical addresses to identical values.
+    Addresses are compared ignoring case and surrounding whitespace, as the
+    selection code does. Pass the rows of every file being anonymized together,
+    so that matching addresses in different files map to the same values.
+
+    The keys of each value map are normalised - use normalise_address_value()
+    before looking a value up.
 
     Returns:
         tuple of (address_col_map, address_value_maps)
@@ -127,7 +161,7 @@ def create_address_mappings(
         value_counter = 1
 
         for row in people_rows:
-            old_value = row.get(col_name, "")
+            old_value = normalise_address_value(row.get(col_name, ""))
             if old_value not in unique_values:
                 unique_values[old_value] = f"a{idx}value{value_counter}"
                 value_counter += 1
@@ -140,6 +174,7 @@ def create_address_mappings(
 def anonymize_people(
     people_rows: list[dict[str, str]],
     id_column: str,
+    id_map: dict[str, str],
     feature_info: dict[str, list[str]],
     feature_name_map: dict[str, str],
     feature_value_maps: dict[str, dict[str, str]],
@@ -162,12 +197,17 @@ def anonymize_people(
     # Build new rows
     new_rows: list[dict[str, str]] = []
     for row_idx, row in enumerate(people_rows, start=1):
-        new_row: dict[str, str] = {"id": str(row_idx)}
+        new_row: dict[str, str] = {"id": id_map[row.get(id_column, "").strip()]}
 
         # Map feature values
         for feature_name in feature_info:
             new_col = feature_name_map[feature_name]
-            old_value = row.get(feature_name, "")
+            if feature_name not in row:
+                # The file has no column for this feature (already selected files
+                # only need ID and address columns) so leave the value blank.
+                new_row[new_col] = ""
+                continue
+            old_value = row[feature_name]
             # Handle case-insensitive matching
             value_map = feature_value_maps[feature_name]
             new_value = None
@@ -186,7 +226,7 @@ def anonymize_people(
         # Map address values
         for addr_col in address_columns:
             new_col = address_col_map[addr_col]
-            old_value = row.get(addr_col, "")
+            old_value = normalise_address_value(row.get(addr_col, ""))
             new_value = address_value_maps[addr_col].get(old_value, "")
             new_row[new_col] = new_value
 
@@ -284,8 +324,17 @@ Examples:
         --settings data/settings.toml \\
         --output-dir anonymized/
 
+    # With an already selected file as well
+    uv run python -m benchmarks.anonymize_data \\
+        --people data/candidates.csv \\
+        --already-selected data/already_selected.csv \\
+        --features data/features.csv \\
+        --settings data/settings.toml \\
+        --output-dir anonymized/
+
     # The output directory will contain:
     #   - people.csv (anonymized)
+    #   - already_selected.csv (anonymized, only if --already-selected given)
     #   - features.csv (anonymized)
     #   - settings.toml (with new column names)
 """,
@@ -295,6 +344,11 @@ Examples:
         type=Path,
         required=True,
         help="Path to input people/candidates CSV file",
+    )
+    parser.add_argument(
+        "--already-selected",
+        type=Path,
+        help="Path to input already selected people CSV file (optional)",
     )
     parser.add_argument(
         "--features",
@@ -319,6 +373,8 @@ Examples:
     # Validate inputs
     if not args.people.exists():
         raise Exception(f"Error: People file not found: {args.people}")
+    if args.already_selected and not args.already_selected.exists():
+        raise Exception(f"Error: Already selected file not found: {args.already_selected}")
     if not args.features.exists():
         raise Exception(f"Error: Features file not found: {args.features}")
     if not args.settings.exists():
@@ -326,17 +382,28 @@ Examples:
     return args
 
 
-def main() -> None:
-    args = parse_args()
+def anonymize_files(
+    people_path: Path,
+    features_path: Path,
+    settings_path: Path,
+    output_dir: Path,
+    already_selected_path: Path | None = None,
+) -> None:
+    """Anonymize the input files and write the results to output_dir."""
     # Load inputs
-    print(f"Loading settings from {args.settings}...")
-    settings = load_settings(args.settings)
+    print(f"Loading settings from {settings_path}...")
+    settings = load_settings(settings_path)
 
-    print(f"Loading features from {args.features}...")
-    _, features_rows = load_features_csv(args.features)
+    print(f"Loading features from {features_path}...")
+    _, features_rows = load_features_csv(features_path)
 
-    print(f"Loading people from {args.people}...")
-    _, people_rows = load_people_csv(args.people)
+    print(f"Loading people from {people_path}...")
+    _, people_rows = load_people_csv(people_path)
+
+    already_selected_rows: list[dict[str, str]] = []
+    if already_selected_path:
+        print(f"Loading already selected people from {already_selected_path}...")
+        _, already_selected_rows = load_people_csv(already_selected_path)
 
     # Extract configuration
     id_column = settings.get("id_column", "id")
@@ -352,10 +419,12 @@ def main() -> None:
     feature_info = extract_feature_info(features_rows)
     print(f"  Features: {list(feature_info.keys())}")
 
-    # Create mappings
+    # Create mappings - built from both people files so they stay compatible
     print("\nCreating anonymization mappings...")
+    all_people_rows = people_rows + already_selected_rows
     feature_name_map, feature_value_maps = create_feature_mappings(feature_info)
-    address_col_map, address_value_maps = create_address_mappings(people_rows, address_columns)
+    id_map = create_id_mapping(all_people_rows, id_column)
+    address_col_map, address_value_maps = create_address_mappings(all_people_rows, address_columns)
 
     # Print mapping summary
     print("  Feature mappings:")
@@ -374,6 +443,7 @@ def main() -> None:
     new_people_header, new_people_rows = anonymize_people(
         people_rows,
         id_column,
+        id_map,
         feature_info,
         feature_name_map,
         feature_value_maps,
@@ -381,28 +451,57 @@ def main() -> None:
         address_col_map,
         address_value_maps,
     )
+    new_already_selected_rows: list[dict[str, str]] = []
+    if already_selected_path:
+        _, new_already_selected_rows = anonymize_people(
+            already_selected_rows,
+            id_column,
+            id_map,
+            feature_info,
+            feature_name_map,
+            feature_value_maps,
+            address_columns,
+            address_col_map,
+            address_value_maps,
+        )
     new_features_rows = anonymize_features(features_rows, feature_name_map, feature_value_maps)
     new_settings = create_anonymized_settings(address_columns, address_col_map, check_same_address)
 
     # Create output directory
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     # Write outputs
-    print(f"\nWriting anonymized files to {args.output_dir}/...")
+    print(f"\nWriting anonymized files to {output_dir}/...")
 
-    people_out = args.output_dir / "people.csv"
+    people_out = output_dir / "people.csv"
     write_people_csv(people_out, new_people_header, new_people_rows)
     print(f"  Wrote {len(new_people_rows)} people to {people_out}")
 
-    features_out = args.output_dir / "features.csv"
+    if already_selected_path:
+        already_selected_out = output_dir / "already_selected.csv"
+        write_people_csv(already_selected_out, new_people_header, new_already_selected_rows)
+        print(f"  Wrote {len(new_already_selected_rows)} already selected people to {already_selected_out}")
+
+    features_out = output_dir / "features.csv"
     write_features_csv(features_out, new_features_rows)
     print(f"  Wrote {len(new_features_rows)} feature rows to {features_out}")
 
-    settings_out = args.output_dir / "settings.toml"
+    settings_out = output_dir / "settings.toml"
     write_settings_toml(settings_out, new_settings)
     print(f"  Wrote settings to {settings_out}")
 
     print("\nDone! Anonymized files are ready for sharing.")
+
+
+def main() -> None:
+    args = parse_args()
+    anonymize_files(
+        people_path=args.people,
+        features_path=args.features,
+        settings_path=args.settings,
+        output_dir=args.output_dir,
+        already_selected_path=args.already_selected,
+    )
 
 
 if __name__ == "__main__":
