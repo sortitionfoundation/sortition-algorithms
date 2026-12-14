@@ -32,9 +32,10 @@ ALGORITHM_BACKENDS = [
     *((algorithm, backend) for algorithm in ("maximin", "nash") for backend in ALL_BACKENDS),
 ]
 
-# GitHub's Linux runners, where every variant below has been seen.
+# The platforms where the variants below have been seen.
 GITHUB_AMD = "Linux x86_64, AMD EPYC 7763, 9V45 and 9V74 (GitHub Actions)"
 GITHUB_INTEL = "Linux x86_64, Intel Xeon 6973P-C and 6975P-C (GitHub Actions)"
+GITHUB_APPLE = "Darwin arm64, Apple M1 (Virtual) (GitHub Actions)"
 LOCAL_RYZEN = "Linux x86_64, AMD Ryzen 7 Pro 7735U"
 
 
@@ -82,6 +83,15 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
                 3: ["p000", "p010", "p016", "p021", "p033", "p040", "p041", "p045", "p051", "p052"],
             },
         ),
+        # differs from the x86_64 variant only for seed 2
+        GoldenVariant(
+            seen_on=(GITHUB_APPLE,),
+            panels={
+                1: ["p000", "p013", "p023", "p025", "p027", "p031", "p039", "p040", "p042", "p057"],
+                2: ["p002", "p004", "p008", "p026", "p029", "p030", "p035", "p040", "p042", "p049"],
+                3: ["p000", "p010", "p016", "p021", "p033", "p040", "p041", "p045", "p051", "p052"],
+            },
+        ),
     ],
     ("nash", "highspy"): [
         GoldenVariant(
@@ -99,6 +109,15 @@ GOLDEN_PANELS: dict[tuple[str, str], list[GoldenVariant]] = {
                 1: ["p000", "p004", "p013", "p019", "p021", "p028", "p035", "p040", "p042", "p051"],
                 2: ["p005", "p006", "p013", "p022", "p023", "p025", "p031", "p034", "p043", "p047"],
                 3: ["p008", "p010", "p012", "p015", "p031", "p033", "p045", "p049", "p052", "p056"],
+            },
+        ),
+        # differs from the AMD variant for seeds 1 and 2, and from the Intel variant for every seed
+        GoldenVariant(
+            seen_on=(GITHUB_APPLE,),
+            panels={
+                1: ["p004", "p009", "p012", "p020", "p023", "p031", "p034", "p043", "p047", "p058"],
+                2: ["p005", "p011", "p013", "p027", "p029", "p031", "p034", "p043", "p049", "p057"],
+                3: ["p006", "p009", "p013", "p026", "p032", "p034", "p037", "p048", "p052", "p056"],
             },
         ),
     ],

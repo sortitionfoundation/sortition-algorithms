@@ -301,10 +301,10 @@ This holds for the `legacy`, `maximin` and `nash` algorithms. It is not currentl
 
 Our aim is that someone given the seed and the other inputs can rerun a selection and confirm that the algorithm really produced the panel. What we know so far:
 
-- **The `legacy` algorithm** does its arithmetic in plain Python, so it should select the same panel on any machine.
-- **The `maximin` and `nash` algorithms** rely on compiled numerical solvers. When two possible panels are very nearly tied, the solver's floating point arithmetic decides between them, and that can depend on the CPU. We have seen `nash` with `highspy` select a different panel for some seeds on Intel Xeon (Granite Rapids) CPUs than on AMD EPYC and Ryzen CPUs, with everything else identical. `maximin` gave the same panels on all of those CPUs.
+- **The `legacy` algorithm** does its arithmetic in plain Python, and has selected the same panels on every platform we have tried: Linux on AMD and Intel CPUs, and macOS on Apple Silicon.
+- **The `maximin` and `nash` algorithms** rely on compiled numerical solvers. When two possible panels are very nearly tied, the solver's floating point arithmetic decides between them, and that can depend on the CPU. With `highspy`, `maximin` gave the same panels on AMD and Intel CPUs but a different panel for one seed on Apple Silicon. `nash` gave three different results: one on AMD EPYC and Ryzen CPUs, one on Intel Xeon (Granite Rapids) CPUs, and one on Apple Silicon. Each differed from the others for some seeds but not all.
 - **The Python version and the amount of memory** have not changed the panel in any run we have seen.
-- **Other operating systems and ARM CPUs** have not been tested yet.
+- **Windows and ARM Linux** have not been tested yet.
 
 So to reproduce a `maximin` or `nash` selection exactly, also record the operating system and the CPU model it was run on. See [Randomness and Reproducibility](benchmarking.md#randomness-and-reproducibility) in the benchmarking docs for the details and how we test for this.
 
